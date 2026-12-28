@@ -1,6 +1,6 @@
 local _, S = ...
 local M,C,W,G,A=S.Model,S.Client,S.Wire,S.Guild,S.Access
-local T={catalogPrefix="SALONCAT",orderPrefix="SALONORDER",categoryPrefix="SALONCLASS",queues={},transfers={},registered={}}
+local T={catalogPrefix="SALONCAT",orderPrefix="SALONORDER",categoryPrefix="SALONCLASS",offerPrefix="SALONOFFER",queues={},transfers={},registered={}}
 S.Workshop=T
 local customerStates={OPEN=true,MATERIALS_SENT=true,RECEIVED=true,CANCELLED=true}
 local crafterStates={ACCEPTED=true,DECLINED=true,MATERIALS_RECEIVED=true,CRAFTED=true,SHIPPED=true}
@@ -36,21 +36,23 @@ local function parseMaterials(value)
 end
 
 function T.context(key)
-    T.queues={};T.transfers={};T.catalogAt=nil;T.ordersAt=nil;T.categoryAt=nil;T.requestAt=nil;T.requestTimes={}
+    T.queues={};T.transfers={};T.catalogAt=nil;T.ordersAt=nil;T.categoryAt=nil;T.offersAt=nil;T.requestAt=nil;T.requestTimes={}
+    T.categoryLookup=nil;T.categoryLookupAt=nil;T.categoryAttempts={}
+    T.scheduleCategoryLookup()
     if not key then return end
     local own=S.character.guildData[key]
     own.workshop=own.workshop or {needs={},orders={},replies={},counter=0,revision=0}
-    own.workshop.tests=own.workshop.tests or {}
+    own.workshop.tests=own.workshop.tests or {};own.workshop.recipeOffers=own.workshop.recipeOffers or {}
     local guild=S.db.guilds[key]
     guild.workshop=guild.workshop or {catalogs={},orders={}}
-    guild.workshop.categories=guild.workshop.categories or {}
+    guild.workshop.categories=guild.workshop.categories or {};guild.workshop.offers=guild.workshop.offers or {}
     T.requestAt=GetTime()+8+math.random()*10
     T.repeatAt=GetTime()+180
-    T.scheduleCatalog(12);T.scheduleOrders(3)
+    T.scheduleCatalog(12);T.scheduleOrders(3);T.scheduleOffers(4)
 end
 
 function T.login()
-    for _,prefix in ipairs({T.catalogPrefix,T.orderPrefix,T.categoryPrefix}) do
+    for _,prefix in ipairs({T.catalogPrefix,T.orderPrefix,T.categoryPrefix,T.offerPrefix}) do
         local registration=C.call(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix,prefix)
         T.registered[prefix]=registration==true or registration==0 or registration==1
     end
@@ -63,8 +65,10 @@ function T.scheduleCatalog(delay)
         local at=GetTime()+(delay or 3)
         T.catalogAt=at;T.categoryAt=at
     end
+    T.scheduleCategoryLookup()
 end
 function T.scheduleOrders(delay) if G.key then T.ordersAt=GetTime()+(delay or 1) end end
+function T.scheduleOffers(delay) if G.key then T.offersAt=GetTime()+(delay or 1) end end
 function T.changed()
     local own=T.own();own.revision=own.revision+1;T.scheduleOrders();S.refresh()
 end
@@ -93,25 +97,119 @@ function T.catalogs()
     end
     return result
 end
--- Category metadata is transferred separately so older clients can continue
--- receiving the original recipe and crafting snapshots.
-function T.categoryIndex()
+-- Category metadata describes the recipe itself and is independent of who
+-- knows it. Reuse native metadata from this account across its characters.
+local function addCategory(result,pid,id,path,stamp)
+    if type(path)~="table" or #path==0 then return end
+    local byRecipe=result[pid] or {};result[pid]=byRecipe
+    if not byRecipe[id] or stamp>byRecipe[id].stamp then byRecipe[id]={path=path,stamp=stamp} end
+end
+
+function T.invalidateCategories(localChanged)
+    if localChanged then T.localCategories=nil end
+    T.allCategories=nil
+end
+
+function T.localCategoryIndex()
+    if T.localCategories then return T.localCategories end
     local result={}
-    local function add(pid,id,path,stamp)
-        if type(path)~="table" or #path==0 then return end
-        local byRecipe=result[pid] or {};result[pid]=byRecipe
-        if not byRecipe[id] or stamp>byRecipe[id].stamp then byRecipe[id]={path=path,stamp=stamp} end
+    for _,character in pairs(S.db.characters or {}) do
+        for pid,p in pairs(character.professions or {}) do
+            for id,r in pairs(p.recipes or {}) do addCategory(result,pid,id,r.category,p.scannedAt or 0) end
+        end
     end
-    for pid,p in pairs(S.character.professions or {}) do
-        for id,r in pairs(p.recipes) do add(pid,id,r.category,p.scannedAt or 0) end
+    for pid,entries in pairs(S.db.nativeRecipeCategories or {}) do
+        for id,entry in pairs(entries) do addCategory(result,pid,id,entry.path,entry.stamp or 0) end
+    end
+    T.localCategories=result
+    return result
+end
+
+function T.categoryIndex()
+    if T.allCategories then return T.allCategories end
+    local result={}
+    for pid,entries in pairs(T.localCategoryIndex()) do
+        for id,entry in pairs(entries) do addCategory(result,pid,id,entry.path,entry.stamp) end
     end
     local cache=T.cache()
     for name,p in pairs(cache and cache.categories or {}) do
         if G.roster[name] and A.can("recipesWrite",name) then
-            for id,r in pairs(p.entries) do add(r.professionID,id,r.path,r.scannedAt) end
+            for id,r in pairs(p.entries) do addCategory(result,r.professionID,id,r.path,r.scannedAt) end
         end
     end
+    T.allCategories=result
     return result
+end
+
+function T.scheduleCategoryLookup()
+    local now=GetTime()
+    local at=math.max(now+1,(T.lastCategoryLookup or 0)+5)
+    T.categoryLookupAt=math.min(T.categoryLookupAt or at,at)
+end
+
+local function categoryCandidates(now)
+    local known=T.categoryIndex()
+    local pending,seen={},{}
+    T.categoryAttempts=T.categoryAttempts or {}
+    local function add(pid,id)
+        local key=pid..":"..id
+        if seen[key] or known[pid] and known[pid][id] then return end
+        seen[key]=true
+        if T.categoryAttempts[key] and now-T.categoryAttempts[key]<60 then return end
+        pending[#pending+1]={pid=pid,id=id,key=key}
+    end
+    for name,profile in pairs(G.profiles()) do
+        if name==S.me or A.can("recipesWrite",name) then
+            for pid,p in pairs(profile.professions or {}) do
+                for id in pairs(p.recipes or {}) do add(pid,id) end
+            end
+        end
+    end
+    for _,catalog in pairs(T.catalogs()) do
+        for id,r in pairs(catalog) do add(r.professionID,id) end
+    end
+    return pending
+end
+
+function T.tickCategoryLookup()
+    local now=GetTime()
+    if not T.categoryLookup and T.categoryLookupAt and now>=T.categoryLookupAt then
+        T.categoryLookupAt=nil;T.lastCategoryLookup=now
+        local pending=categoryCandidates(now)
+        if #pending>0 then T.categoryLookup={rows=pending,index=1,nextAt=now,found=false} end
+    end
+    local job=T.categoryLookup
+    if not job or now<job.nextAt then return end
+    S.db.nativeRecipeCategories=S.db.nativeRecipeCategories or {}
+    -- Keep native calls out of the rendering path and avoid a long frame.
+    local cache={}
+    local deadline=debugprofilestop and debugprofilestop()+1.5
+    local last=job.index-1
+    for i=job.index,math.min(#job.rows,job.index+11) do
+        last=i
+        local entry=job.rows[i]
+        T.categoryAttempts[entry.key]=now
+        local path=C.lookupRecipeCategory(entry.id,cache)
+        if path then
+            local byRecipe=S.db.nativeRecipeCategories[entry.pid] or {}
+            S.db.nativeRecipeCategories[entry.pid]=byRecipe
+            byRecipe[entry.id]={path=path,stamp=time()}
+            job.found=true
+        end
+        if deadline and debugprofilestop()>=deadline then break end
+    end
+    job.index=last+1;job.nextAt=now+.1
+    if job.index>#job.rows then
+        T.categoryLookup=nil
+        if job.found then
+            T.invalidateCategories(true)
+            if G.key then
+                local at=GetTime()+2
+                T.categoryAt=math.min(T.categoryAt or at,at)
+            end
+            S.refresh()
+        end
+    end
 end
 
 function T.findCrafts(query)
@@ -176,42 +274,109 @@ function T.skillPlan(id,crafts)
     T.changed();return true,"Fehlende Materialien wurden als Gesuche übernommen. Prüfe deinen Bedarf nach Erhalt erneut."
 end
 
-function T.recipeOffers(query)
-    local results={}
-    local profiles=G.profiles();local now=time()
-    local nameQuery=C.query(query) or query
-    -- Recipe items normally carry a type prefix that is absent from the
-    -- corresponding crafting-spell name, e.g. "Formel: ...".
-    local recipeTypes={formel=333,["pläne"]=164,schaltplan=202,bauplan=202}
-    local exactPrefix,rest=nameQuery:match("^%s*([^:]+):%s*(.*)$")
-    local professionFilter
-    if exactPrefix then
-        professionFilter=recipeTypes[exactPrefix:lower()]
-        if professionFilter or exactPrefix:lower()=="rezept" or exactPrefix:lower()=="muster" then nameQuery=rest end
-    else
-        professionFilter=recipeTypes[nameQuery:lower()]
-        if professionFilter then nameQuery="" end
-    end
-    for _,r in ipairs(M.catalog(profiles)) do
-        if (not professionFilter or r.professionID==professionFilter) and M.matches(r,nameQuery) then
-            local members={}
-            local counts={known=0,missing=0,stale=0,unknown=0}
-            for name in pairs(G.roster) do
-                if name~=S.me then
-                    local p=profiles[name];local state=M.recipeStatus(r,p,now);counts[state]=counts[state]+1
-                    if state=="missing" then
-                        local profession=p.professions[r.professionID]
-                        members[#members+1]={name=name,rank=profession.rank,maximum=profession.maximum}
-                    end
-                end
-            end
-            table.sort(members,function(a,b) return a.name<b.name end)
-            r.members=members;r.counts=counts
-            r.ownState,r.ownLabel=M.recipeStatus(r,profiles[S.me],now)
-            results[#results+1]=r
+local function offerMatches(item,query)
+    local id=query:match("item:(%d+)") or query:match("^%s*(%d+)%s*$")
+    if id then return item.itemID==tonumber(id) end
+    return (item.name.." "..(item.professionName or "")):lower():find(query:lower(),1,true)~=nil
+end
+
+local function identifyRecipe(item,catalog)
+    local name=item.name:gsub("^[^:]+:%s*",""):lower()
+    local match,count=nil,0
+    for _,r in ipairs(catalog) do
+        if (not item.professionID or r.professionID==item.professionID) and r.name:lower()==name then
+            match=r;count=count+1
         end
     end
+    item.matchCount=count
+    if count==1 then item.recipe=match end
+end
+
+local function describeOffer(item,profiles,now)
+    local r=item.recipe
+    item.members={};item.counts={known=0,missing=0,stale=0,unknown=0}
+    if not r then item.ownLabel="Rezept nicht eindeutig zugeordnet";return end
+    for name in pairs(G.roster) do
+        if name~=S.me then
+            local p=profiles[name];local state=M.recipeStatus(r,p,now);item.counts[state]=item.counts[state]+1
+            if state=="missing" then
+                local profession=p.professions[r.professionID]
+                item.members[#item.members+1]={name=name,rank=profession.rank,maximum=profession.maximum}
+            end
+        end
+    end
+    table.sort(item.members,function(a,b) return a.name<b.name end)
+    item.ownState,item.ownLabel=M.recipeStatus(r,profiles[S.me],now)
+end
+
+function T.recipeOffers(query)
+    local results={}
+    for _,item in pairs(C.recipeInventory()) do
+        if offerMatches(item,query) then results[#results+1]=item end
+    end
+    if #results==0 then return results end
+    local profiles=G.profiles();local catalog=M.catalog(profiles);local now=time()
+    local own=T.own()
+    for _,item in ipairs(results) do
+        identifyRecipe(item,catalog);describeOffer(item,profiles,now)
+        item.published=own and own.recipeOffers[item.itemID]
+    end
+    table.sort(results,function(a,b) return a.name<b.name end)
     return results
+end
+
+function T.guildRecipeOffers(query)
+    local grouped={}
+    local function add(name,offers)
+        for id,offer in pairs(offers or {}) do
+            local row=grouped[id]
+            if not row then
+                row={itemID=id,name=offer.name,professionID=offer.professionID,
+                    professionName=offer.professionName,providers={}}
+                grouped[id]=row
+            end
+            row.providers[#row.providers+1]={name=name,amount=offer.amount,publishedAt=offer.publishedAt}
+            if name==S.me then row.published=offer end
+        end
+    end
+    local own,cache=T.own(),T.cache()
+    if own then add(S.me,own.recipeOffers) end
+    for name,p in pairs(cache and cache.offers or {}) do
+        if name~=S.me and G.roster[name] and A.can("recipesWrite",name) then add(name,p.offers) end
+    end
+    local rows={}
+    for _,row in pairs(grouped) do
+        if offerMatches(row,query) then rows[#rows+1]=row end
+    end
+    if #rows==0 then return rows end
+    local profiles=G.profiles();local catalog=M.catalog(profiles);local now=time()
+    for _,row in ipairs(rows) do
+        identifyRecipe(row,catalog);describeOffer(row,profiles,now)
+        table.sort(row.providers,function(a,b) return a.name<b.name end)
+    end
+    table.sort(rows,function(a,b) return a.name<b.name end)
+    return rows
+end
+
+function T.publishRecipeOffer(id,amount)
+    if not T.enabled() then return false,"Gildenaustausch und Schreibrecht werden benötigt." end
+    local item=C.recipeInventory()[id]
+    if not item or not number(amount,1,math.min(100000,(item.bags or 0)+(item.bank or 0))) then
+        return false,"Bitte eine verfügbare Stückzahl aus Taschen oder Bank angeben."
+    end
+    local own=T.own()
+    if not own.recipeOffers[id] and count(own.recipeOffers)>=50 then return false,"Maximal 50 Rezeptangebote." end
+    own.recipeOffers[id]={amount=amount,name=item.name,professionID=item.professionID,professionName=item.professionName,publishedAt=time()}
+    own.revision=own.revision+1;T.scheduleOffers();S.refresh()
+    return true,"Rezeptangebot gespeichert. Es wird unsichtbar an die Gilde übertragen."
+end
+
+function T.withdrawRecipeOffer(id)
+    local own=T.own()
+    if not own or not own.recipeOffers[id] then return false,"Kein eigenes Angebot vorhanden." end
+    own.recipeOffers[id]=nil
+    own.revision=own.revision+1;T.scheduleOffers();S.refresh()
+    return true,"Rezeptangebot zurückgezogen."
 end
 
 function T.materialNeeds(query)
@@ -416,13 +581,18 @@ function T.encode(kind,now)
                 W.row(lines,"C",r.id,r.professionID,r.professionName,r.name,r.output or 0,r.min,r.max,r.skillUp and 1 or 0,r.scannedAt,materialsString(r.reagents))
             end
         elseif kind=="K" then
+            local categories=T.localCategoryIndex()
             for pid,p in pairs(S.character.professions) do
-                for id,r in pairs(p.recipes) do
-                    local path=r.category
-                    if type(path)=="table" and #path>0 and #path<=6 then
-                        W.row(lines,"K",id,pid,p.scannedAt or 0,unpack(path))
+                for id in pairs(p.recipes) do
+                    local entry=categories[pid] and categories[pid][id]
+                    if entry and #entry.path<=6 then
+                        W.row(lines,"K",id,pid,entry.stamp,unpack(entry.path))
                     end
                 end
+            end
+        elseif kind=="F" then
+            for id,offer in pairs(own.recipeOffers) do
+                W.row(lines,"F",id,offer.amount,offer.name,offer.professionID or 0,offer.professionName or "Rezeptrollen",offer.publishedAt)
             end
         else
             for id,need in pairs(own.needs) do W.row(lines,"N",id,need.amount,need.note) end
@@ -439,7 +609,7 @@ end
 
 function T.decode(payload,sender,kind,now)
     if type(payload)~="string" or #payload>W.MAX_BYTES then return nil end
-    local p={entries={},orders={},replies={},needs={}};local i,ended=0,false
+    local p={entries={},orders={},replies={},needs={},offers={}};local i,ended=0,false
     for line in (payload.."\n"):gmatch("(.-)\n") do
         i=i+1;if ended or i>15000 then return nil end
         local f=W.fields(line)
@@ -468,6 +638,13 @@ function T.decode(payload,sender,kind,now)
                 if path[#path]=="" then return nil end
             end
             p.entries[id]={professionID=pid,scannedAt=stamp,path=path}
+        elseif kind=="F" and f[1]=="F" then
+            local id,amount,pid,stamp=tonumber(f[2]),tonumber(f[3]),tonumber(f[5]),tonumber(f[7])
+            if #f~=7 or not number(id,1,10000000) or not number(amount,1,100000)
+                or not number(pid,0,100000) or not number(stamp,1,now+300) or #f[4]==0 or #f[4]>160
+                or #f[6]==0 or #f[6]>100 or p.offers[id] or count(p.offers)>=50 then return nil end
+            p.offers[id]={amount=amount,name=M.clean(f[4],160),professionID=pid>0 and pid or nil,
+                professionName=M.clean(f[6],100),publishedAt=stamp}
         elseif kind=="O" and f[1]=="N" then
             local id,amount=tonumber(f[2]),tonumber(f[3])
             if #f~=4 or not number(id,1,10000000) or not number(amount,1,100000) or #f[4]>120 or p.needs[id] or count(p.needs)>=50 then return nil end
@@ -494,21 +671,22 @@ function T.request()
     T.lastRequest=now
     if T.registered[T.orderPrefix] then C.call(C_ChatInfo.SendAddonMessage,T.orderPrefix,"Q","GUILD") end
     if T.registered[T.catalogPrefix] then C.call(C_ChatInfo.SendAddonMessage,T.catalogPrefix,"Q","GUILD") end
-    T.scheduleOrders(2);T.scheduleCatalog(5)
+    if T.registered[T.offerPrefix] then C.call(C_ChatInfo.SendAddonMessage,T.offerPrefix,"Q","GUILD") end
+    T.scheduleOrders(2);T.scheduleCatalog(5);T.scheduleOffers(3)
 end
 
 function T.message(prefix,message,channel,sender)
-    if prefix~=T.catalogPrefix and prefix~=T.orderPrefix and prefix~=T.categoryPrefix then return false end
+    if prefix~=T.catalogPrefix and prefix~=T.orderPrefix and prefix~=T.categoryPrefix and prefix~=T.offerPrefix then return false end
     local cache=T.cache();sender=M.character(sender,S.realm)
     if not cache or not S.db.settings.share or channel~="GUILD" or not sender or sender==S.me or not G.roster[sender]
         or type(message)~="string" or #message>240 then return true end
-    local kind=prefix==T.catalogPrefix and "C" or prefix==T.categoryPrefix and "K" or "O"
+    local kind=prefix==T.catalogPrefix and "C" or prefix==T.categoryPrefix and "K" or prefix==T.offerPrefix and "F" or "O"
     if message=="Q" then
         if not A.can("recipesRead",sender) then return true end
         local key=prefix..sender;local now=GetTime()
         if not T.requestTimes[key] or now-T.requestTimes[key]>60 then
             T.requestTimes[key]=now
-            if kind=="C" or kind=="K" then T.scheduleCatalog(5+math.random()*15) else T.scheduleOrders(2+math.random()*4) end
+            if kind=="C" or kind=="K" then T.scheduleCatalog(5+math.random()*15) elseif kind=="F" then T.scheduleOffers(2+math.random()*4) else T.scheduleOrders(2+math.random()*4) end
         end
         return true
     end
@@ -516,10 +694,11 @@ function T.message(prefix,message,channel,sender)
     T.transfers[prefix]=T.transfers[prefix] or {}
     local payload=W.receive(T.transfers[prefix],sender,message,GetTime())
     if payload then
-        local profile=T.decode(payload,sender,kind,time());local collection=kind=="C" and cache.catalogs or kind=="K" and cache.categories or cache.orders
+        local profile=T.decode(payload,sender,kind,time());local collection=kind=="C" and cache.catalogs or kind=="K" and cache.categories or kind=="F" and cache.offers or cache.orders
         local before=collection[sender]
-        if profile and (not before or profile.sentAt>=before.sentAt and (kind~="O" or profile.revision>=before.revision)) then
+        if profile and (not before or profile.sentAt>=before.sentAt and (kind=="C" or kind=="K" or profile.revision>=before.revision)) then
             collection[sender]=profile
+            if kind=="C" then T.scheduleCategoryLookup() elseif kind=="K" then T.invalidateCategories(false) end
             if kind=="O" and S.UI and S.UI.workshopNotify then
                 for id,order in pairs(profile.orders) do
                     local previous=before and before.orders[id]
@@ -556,9 +735,13 @@ function T.tick(ordersOnly)
         T.repeatAt=now+180+math.random()*30
         local own=T.own()
         if next(own.orders) or next(own.replies) or next(own.needs) then T.scheduleOrders(1) end
+        if next(own.recipeOffers) then T.scheduleOffers(1) end
     end
     local prefix=ordersOnly and T.orderPrefix or T.catalogPrefix
     local field=ordersOnly and "ordersAt" or "catalogAt"
+    if ordersOnly and (not T.registered[prefix] or not T.queues[prefix] and (not T[field] or now<T[field])) then
+        prefix=T.offerPrefix;field="offersAt"
+    end
     if not ordersOnly and (not T.registered[prefix] or not T.queues[prefix] and not T[field]) then
         prefix=T.categoryPrefix;field="categoryAt"
     end
@@ -566,7 +749,7 @@ function T.tick(ordersOnly)
     local q=T.queues[prefix]
     if not q and T[field] and now>=T[field] then
         T[field]=nil
-        local payload=T.encode(ordersOnly and "O" or prefix==T.categoryPrefix and "K" or "C",time())
+        local payload=T.encode(prefix==T.offerPrefix and "F" or ordersOnly and "O" or prefix==T.categoryPrefix and "K" or "C",time())
         if payload then
             T.counter=(T.counter or 0)+1
             q={messages=W.chunks(payload,tostring(time())..tostring(T.counter)),index=1};T.queues[prefix]=q

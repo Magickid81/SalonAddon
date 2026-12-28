@@ -28,6 +28,7 @@ function methods:IsShown() return self.shown end
 function methods:SetScrollChild(child) self.scrollChild=child end
 function methods:ClearFocus() self.focus=false end
 function methods:RegisterEvent(name) self.events[name]=true end
+function methods:UnregisterEvent(name) self.events[name]=nil end
 function methods:CreateFontString() return CreateFrame("FontString",nil,self) end
 function methods:CreateTexture() return CreateFrame("Texture",nil,self) end
 function CreateFrame(kind,name,parent,template)
@@ -84,3 +85,14 @@ function ClearCursor() end
 function SendChatMessage() error("Visible chat is forbidden") end
 function print() error("Visible output is forbidden") end
 DEFAULT_CHAT_FRAME={AddMessage=function() error("Visible chat is forbidden") end}
+
+-- Synchronously finish the same atomic scan used by the window's batched loop.
+function ScanForTest()
+    S.Client.refreshProfessions(S.character)
+    local job=S.Client.beginProfessionScan(S.character,time())
+    if not job then return false end
+    local done
+    repeat done=S.Client.stepProfessionScan(job,100) until done~=nil
+    if done then S.Workshop.invalidateCategories(true);S.Guild.schedule(4) end
+    return done
+end

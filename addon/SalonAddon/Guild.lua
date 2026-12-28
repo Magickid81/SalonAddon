@@ -4,6 +4,7 @@ local G={prefix="SALON1",roster={},transfers={},queue={},queueIndex=1,counter=0,
 S.Guild=G
 
 function G.context()
+    if S.Workshop then S.Workshop.invalidateCategories(false) end
     local guild,_,_,guildRealm=C.call(GetGuildInfo,"player")
     G.guildName=guild
     local key=guild and ((C.call(GetCurrentRegion) or "EU") .. "@" .. guild)
@@ -121,12 +122,14 @@ function G.message(prefix,message,channel,sender)
                 if not previous or profile.policy.revision>previous.revision
                     or (profile.policy.revision==previous.revision and sender>(previous.author or "")) then
                     S.db.guilds[G.key].policy=profile.policy;G.queue={};G.queueIndex=1;G.schedule(3)
+                    S.Workshop.invalidateCategories(false)
                 end
             end
             profile.policy=nil
             if not S.Access.can("recipesWrite",sender) then profile.professions={} end
             if not S.Access.can("calendarWrite",sender) then profile.events={};profile.signups={} end
             S.db.guilds[G.key].members[sender]=profile
+            S.Workshop.scheduleCategoryLookup()
             if profile.version and M.newer(profile.version,S.version) then
                 S.status("Neuere Addon-Version "..profile.version.." in der Gilde erkannt. Bitte Salon Addon über CurseForge aktualisieren.")
             end

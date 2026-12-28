@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.4.0 ist eine lokale Testversion mit aufklappbaren Berufskategorien. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.5.0 ist eine lokale Testversion mit Rezeptangeboten und übersichtlicherer Handwerksbörse. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -21,12 +21,12 @@ Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/sal
 
 ## Berufskategorien
 
-Berufe & Material und Gildenrezepte zeigen eine aufklappbare Hierarchie aus Beruf, im WoW-Berufsfenster erfassten Kategorien und Rezepten. Materialgesuche erscheinen unter den Rezeptkategorien, in denen das Material verwendet wird. Gesuche ohne bekannte Rezeptzuordnung erscheinen unter Materialgesuche. Suche öffnet die passenden Zweige automatisch. Die Listen lassen sich mit Mausrad oder den Pfeiltasten durchblättern. Bestehende Rezeptdaten ohne Kategorie bleiben unter „Kategorie noch nicht erfasst“ sichtbar. Öffne jeden Beruf einmal neu und gleiche die Gildendaten ab, damit auch die Originalkategorien verfügbar sind.
+Berufe & Material und Gildenrezepte zeigen eine aufklappbare Hierarchie aus Beruf, im WoW-Berufsfenster erfassten Kategorien und Rezepten. Materialgesuche erscheinen unter den Rezeptkategorien, in denen das Material verwendet wird. Gesuche ohne bekannte Rezeptzuordnung erscheinen unter Materialgesuche. Suche öffnet die passenden Zweige automatisch. Die Listen lassen sich mit Mausrad oder den Pfeiltasten durchblättern. Bereits gespeicherte Rezept-IDs werden beim Öffnen des Addons in kleinen Paketen auf native Kategorien abgefragt. Kategorien werden zwischen Charakteren und über Gildendaten wiederverwendet. Falls die Originalkategorie noch nicht verfügbar ist, steht das Rezept unter „Kategorie noch nicht erfasst“. Ein späterer Berufsscan kann die fehlenden Daten ergänzen.
 
 ## Rezepte innerhalb der Gilde
 
 1. Alle Mitglieder installieren dieselbe Addon-Version.
-2. Mit jedem gewünschten Charakter die eigenen herstellenden Berufe öffnen und die Daten kurz laden lassen. Auch Twinks müssen selbst angemeldet und erfasst werden.
+2. Mit jedem gewünschten Charakter das Salon-Fenster und die eigenen herstellenden Berufe öffnen und die Daten kurz laden lassen. Auch Twinks müssen selbst angemeldet und erfasst werden.
 3. Im Reiter **Gildenrezepte** bei Bedarf **Gildendaten abfragen** wählen. Große Datenmengen werden gedrosselt in mehreren Nachrichten übertragen und erst vollständig übernommen.
 4. Nach Rezeptnamen oder Herstellungs-Zauber-ID suchen und einen Eintrag auswählen. Einen Rezeptgegenstand kann man ins Suchfeld ziehen oder seinen Link einfügen und Enter drücken. Gegenstände werden anhand ihres Namens gesucht; bei ähnlichen Namen den passenden Eintrag selbst auswählen.
 
@@ -37,11 +37,13 @@ Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es w
 ## Handwerksbörse und Aufträge
 
 - **Herstellen lassen:** Produktname oder Gegenstandslink suchen, Hersteller auswählen, gewünschte Stückzahl eingeben. Die Materialliste errechnet sich aus der vom Hersteller erfassten Rezeptur und der minimalen Ausgabemenge pro Herstellung. Bei variabler Ausgabe wird die mögliche Spannweite angezeigt. Wenn Materialdaten oder Ausgabe unbekannt sind, ist eine Bestellung gesperrt.
-- **Rezepte anbieten:** Rezeptname oder Rezeptgegenstand suchen. Die Liste zeigt Gildencharaktere, denen das Rezept gemäß aktuellem Berufsscan ausdrücklich fehlt. Die Zusatzvoraussetzungen für das Lernen sind weiterhin zu prüfen.
-- **Materialbedarf:** Gegenstandsname, Item-ID oder Gegenstandslink suchen. Explizite Gesuche mit Menge und möglicher Bedarf aus Rezepten, die noch Fertigkeitspunkte bringen können, werden separat dargestellt. Mit Menge 0 lässt sich ein eigenes Gesuch löschen.
-- **Beruf skillen:** eigenes Skill-Rezept und Anzahl der geplanten Herstellungen auswählen. Die tatsächlichen Fehlmengen lassen sich als Gesuche übernehmen. Bei unklarer Bankmenge zuerst Bank öffnen oder ein manuelles Gesuch erstellen. Gesuche nach Erhalt überprüfen oder entfernen.
+- **Rezepte anbieten:** Ausschließlich ungebundene Rezeptgegenstände aus den erfassten Taschen und der persönlichen Bank. Gegenstand auswählen, mögliche Empfänger prüfen und eine Menge in der Gilde anbieten. Unter „Angebote der Gilde“ sind veröffentlichte Gegenstände, Mengen und Anbieter sichtbar; eigene Angebote lassen sich zurückziehen. Bei mehrdeutiger Zuordnung wird kein Lernstatus behauptet.
+- **Wer braucht Material?:** Gegenstandsname, Item-ID oder Gegenstandslink suchen. Explizite Gesuche mit Menge und möglicher Bedarf aus Rezepten, die noch Fertigkeitspunkte bringen können, werden separat dargestellt. Mit Menge 0 lässt sich ein eigenes Gesuch löschen.
+- **Meinen Beruf skillen:** eigenes Skill-Rezept und Anzahl der geplanten Herstellungen auswählen. Die tatsächlichen Fehlmengen lassen sich als Gesuche übernehmen. Ein Material in der Liste anklicken, um direkt den Gildenbedarf dafür zu öffnen. Bei unklarer Bankmenge zuerst Bank öffnen oder ein manuelles Gesuch erstellen. Gesuche nach Erhalt überprüfen oder entfernen.
 - **Aufträge:** Auftraggeber bestellt, der Hersteller nimmt an. Auftraggeber verschickt Material und bestätigt den Versand. Hersteller bestätigt Erhalt, Herstellung und Rücksendung. Auftraggeber bestätigt abschließend den Erhalt. Die tatsächliche WoW-Post bzw. der Handel wird vom Spieler durchgeführt. Das Addon zeigt Empfänger, benötigte Mengen und Auftragsstatus und löst keine automatischen Post- oder Herstellungsvorgänge aus.
 - **Allein testen:** Eigener Hersteller mit erfassten Materialien auswählen und „Lokalen Testauftrag anlegen“ drücken. Im Auftragsreiter alle Schritte beider Rollen durchspielen. Dieser Test bleibt lokal. In Gildenrezepte steht der eigene Charakter immer oberhalb der gefilterten Mitgliederliste. Der Filter „Mit Rezeptdaten“ ist vorausgewählt und „Alle Mitglieder“ zeigt auch Charaktere ohne erfasste Rezepte.
+
+Taschen werden beim Öffnen des Salon-Fensters oder mit „Bestand prüfen“ eingelesen. Die persönliche Bank wird beim Bankbesuch in kleinen Paketen erfasst. Angezeigt wird der letzte vollständige Bankstand mit Zeitangabe. Berufsscans und native Kategorieabfragen sind auf ein geöffnetes Salon-Fenster beschränkt und werden in kurzen Paketen ausgeführt. Der gedrosselte Gildenaustausch läuft auch bei geschlossenem Salon-Fenster, solange WoW läuft. Er überträgt ausdrücklich veröffentlichte Rezeptangebote und deren Rücknahme; Empfänger speichern sie lokal. Falls beim Angebot niemand online ist, erfolgt die erste Übertragung bei gemeinsamer Onlinezeit.
 
 Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein kleines Addonfenster angekündigt; der Reiter Aufträge und der Minimap-Knopf zeigen offene neue Aufträge. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
 
@@ -71,7 +73,7 @@ Für einen gezielten manuellen Vorabtest die ZIP-Datei aus `artifacts/` in `Inte
 
 ## Daten und Grenzen
 
-Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Materialrezepturen, ausdrücklich veröffentlichte Materialgesuche, Herstellungsaufträge und eigene Auftragsbestätigungen, Berufskategorien, Kalendertermine, Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Persönliche Taschen-/Bankbestände, Gold, Chattexte, Ausrüstung und Zugangsdaten bleiben lokal. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert. Mitglieder brauchen zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
+Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Materialrezepturen, ausdrücklich veröffentlichte Materialgesuche und Rezeptangebote, Herstellungsaufträge und eigene Auftragsbestätigungen, Berufskategorien, Kalendertermine, Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Persönliche Taschen-/Bankbestände, Gold, Chattexte, Ausrüstung und Zugangsdaten bleiben lokal. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert. Mitglieder brauchen zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
 
 Materialalternativen mit mehreren möglichen Gegenständen werden noch nicht ausgewertet. Fehlende Materialdaten werden angezeigt. Der Hersteller prüft die Materialliste vor der Annahme gegen seinen eigenen aktuellen Rezeptstand. Weiterführende Lern- und Herstellvoraussetzungen sowie die tatsächliche Postzustellung werden im Spiel geprüft.
 
@@ -83,7 +85,7 @@ npm test
 npm run build
 ```
 
-36 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+39 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 

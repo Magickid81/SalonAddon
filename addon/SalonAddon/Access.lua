@@ -39,6 +39,7 @@ function A.set(permission,rank)
         return false,"Schreibrechte müssen innerhalb der Ränge mit Leserecht liegen. Zuerst passende Schreib- bzw. Leserechte setzen."
     end
     S.db.guilds[S.Guild.key].policy=policy
+    if S.Workshop then S.Workshop.invalidateCategories(false) end
     S.Guild.queue={};S.Guild.queueIndex=1;S.Guild.schedule(1);S.refresh()
     return true,"Rangrechte gespeichert; werden an die Gilde verteilt."
 end

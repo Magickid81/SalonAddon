@@ -144,7 +144,7 @@ local function recipePage(page)
     end)
     button(page,614,29,180,30,"Gildendaten abfragen",function() G.request() end)
     button(page,810,29,180,30,"Beruf erfassen",function() S.scan() end)
-    text(page,8,73,992,36,"Beruf und Kategorie aufklappen. Für neue Kategorien das eigene Berufsfenster erneut öffnen.",muted,12)
+    text(page,8,73,992,36,"Beruf und Kategorie aufklappen. Vorhandene Kategorien werden automatisch ergänzt.",muted,12)
     page.list=U.createRecipeTree(page,8,112,440,378,12,function(recipe)
         page.selected=recipe.id;page.memberPage=1;U.dirty=true
     end)
@@ -186,7 +186,8 @@ local function settingsPage(page)
     button(page,342,383,295,34,"Empfangene Gildendaten löschen",function()
         if G.key then
             local guild=S.db.guilds[G.key];guild.members={}
-            if guild.workshop then guild.workshop.catalogs={};guild.workshop.orders={};guild.workshop.categories={} end
+            if guild.workshop then guild.workshop.catalogs={};guild.workshop.orders={};guild.workshop.categories={};guild.workshop.offers={} end
+            S.Workshop.invalidateCategories(false)
         end
         S.status("Empfangene Daten dieser Gilde lokal gelöscht.");U.dirty=true
     end)
@@ -226,7 +227,7 @@ function U.create()
     home(U.pages[1]);U.workshopPage(U.pages[2]);U.ordersPage(U.pages[3])
     recipePage(U.pages[4]);U.enchantmentPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
     U.statusLabel=text(f,24,701,1010,23,"",muted,12)
-    f:SetScript("OnShow",function() U.dirty=true end)
+    f:SetScript("OnShow",function() U.dirty=true;if S.ready then S.windowOpened() end end)
     f:SetScript("OnHide",function()
         if U.editor then U.editor:Hide() end
         for _,page in ipairs(U.pages) do
@@ -254,7 +255,8 @@ function U.minimap()
 end
 
 function U.toggle()
-    U.create();U.frame:SetShown(not U.frame:IsShown());U.dirty=true;U.update()
+    U.create();U.frame:SetShown(not U.frame:IsShown());U.dirty=true
+    U.update()
 end
 
 local function fillList(page)
@@ -499,7 +501,7 @@ function U.adminPage(page)
     page.inactive=CreateFrame("Frame",nil,page);page.inactive:SetPoint("TOPLEFT",0,-116);page.inactive:SetSize(1000,420)
     page.permissions=CreateFrame("Frame",nil,page);page.permissions:SetPoint("TOPLEFT",0,-116);page.permissions:SetSize(1000,420)
     local body=page.inactive
-    page.days=edit(body,24,31,90,"Länger offline als (Tage)",4);page.days:SetText("30");page.days:SetNumeric(true)
+    page.days=edit(body,24,31,90,"Länger offline als (Tage)",4);page.days:SetText("30");page.days:SetNumeric(true);page.days.hint:SetWidth(232)
     page.days:SetScript("OnTextChanged",function() page.page=1;U.dirty=true end)
     button(body,267,29,220,30,"Gildenliste aktualisieren",function()
         C.call(C_GuildInfo and C_GuildInfo.GuildRoster);G.context();U.dirty=true

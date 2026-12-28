@@ -71,12 +71,16 @@ local function materialList(parent,x,y,width,height)
     local child=CreateFrame("Frame",nil,scroll);child:SetSize(width,height);scroll:SetScrollChild(child)
     local out={scroll=scroll,child=child,rows={}}
     for i=1,24 do
-        local row=CreateFrame("Frame",nil,child);row:SetPoint("TOPLEFT",0,-(i-1)*36);row:SetSize(width-10,34)
+        local row=CreateFrame("Button",nil,child);row:SetPoint("TOPLEFT",0,-(i-1)*36);row:SetSize(width-10,34)
         U.itemIcon(row,0,1,32);row.label=text(row,42,1,width-62,33,"",white,13);row:Hide();out.rows[i]=row
+        local function openMaterial()
+            if out.onSelect and row.materialID then out.onSelect(row.materialID) end
+        end
+        row:SetScript("OnClick",openMaterial);row.itemIcon:SetScript("OnClick",openMaterial)
     end
     function out:set(materials,inventory)
         for i,row in ipairs(self.rows) do
-            local material=materials and materials[i];row:SetShown(material~=nil)
+            local material=materials and materials[i];row.materialID=material and material.itemID;row:SetShown(material~=nil)
             if material then
                 U.setItem(row,material.itemID)
                 local label=material.count.." × "..C.itemName(material.itemID)
@@ -108,19 +112,33 @@ local function itemFromQuery(query)
 end
 
 function U.workshopPage(page)
-    page.workshop=true;page.mode="CRAFT";page.listPage=1;page.crafterIndex=1
-    local modes={{"CRAFT","Herstellen lassen"},{"RECIPES","Rezepte anbieten"},{"MATERIALS","Materialbedarf"},{"SKILL","Beruf skillen"}}
+    page.workshop=true;page.mode="CRAFT";page.recipeMode="OWN";page.listPage=1;page.crafterIndex=1
+    local modes={{"CRAFT","Herstellen lassen"},{"RECIPES","Rezepte anbieten"},{"MATERIALS","Wer braucht Material?"},{"SKILL","Meinen Beruf skillen"}}
+    page.modeButtons={}
     for i,mode in ipairs(modes) do
-        button(page,8+(i-1)*164,5,156,34,mode[2],function()
+        local b=button(page,8+(i-1)*164,5,156,34,mode[2],function()
             page.mode=mode[1];page.selected=nil;page.listPage=1;page.crafterIndex=1;page.search:SetText("");U.dirty=true
         end)
+        b.label:SetFont(STANDARD_TEXT_FONT,12);page.modeButtons[mode[1]]=b
     end
     button(page,670,5,158,34,"Gilde abgleichen",function() G.request() end)
-    button(page,836,5,162,34,"Beruf erfassen",function() S.scan() end)
+    page.scanButton=button(page,836,5,162,34,"Beruf erfassen",function()
+        if page.mode=="RECIPES" then
+            C.captureBagRecipes();C.scheduleBankRecipes();S.status("Bestand aktualisiert. Bankdaten werden beim Bankbesuch erfasst.")
+        else S.scan() end
+    end)
     page.search=searchBox(page,12,70,410,"Gegenstand / Rezept suchen oder Link hineinziehen")
-    page.hint=text(page,445,60,550,48,"",muted,12)
+    page.hint=text(page,445,60,550,48,"",white,13)
+    page.offerOwn=button(page,445,62,254,32,"Meine Rezeptgegenstände",function()
+        page.recipeMode="OWN";page.selected=nil;U.dirty=true
+    end)
+    page.offerGuild=button(page,710,62,280,32,"Angebote der Gilde",function()
+        page.recipeMode="GUILD";page.selected=nil;U.dirty=true
+    end)
     page.list=U.createRecipeTree(page,8,113,420,365,9,function(row)
-        page.selected=row.id or row.itemID;page.crafterIndex=1;U.dirty=true
+        page.selected=row.id or row.itemID;page.crafterIndex=1
+        if page.mode=="RECIPES" and page.recipeMode=="OWN" then page.quantity:SetText(tostring(row.published and row.published.amount or 1)) end
+        U.dirty=true
     end)
     page.product=CreateFrame("Frame",nil,page);page.product:SetPoint("TOPLEFT",445,-112);page.product:SetSize(550,55)
     U.itemIcon(page.product,0,0,44)
@@ -136,6 +154,9 @@ function U.workshopPage(page)
     page.quantity:SetScript("OnTextChanged",function() U.dirty=true end)
     page.quantity:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     page.note=edit(page,450,410,530,"Optional: Beruf / Rezept / Hinweis",120)
+    page.withdraw=button(page,688,441,302,34,"Angebot zurückziehen",function()
+        status(T.withdrawRecipeOffer(page.selected))
+    end)
     page.action=button(page,688,487,302,34,"Bestellen",function()
         local qty=tonumber(page.quantity:GetText())
         if page.mode=="CRAFT" and page.activeCrafter and page.selected then
@@ -151,6 +172,8 @@ function U.workshopPage(page)
             if ok then
                 local orders=U.pages[3];orders.mode="ALL";orders.selected=orderID;orders.listPage=1;U.select(3)
             end
+        elseif page.mode=="RECIPES" and page.recipeMode=="OWN" then
+            status(T.publishRecipeOffer(page.selected,qty))
         elseif page.mode=="MATERIALS" then
             local id=page.selected or itemFromQuery(page.search:GetText())
             status(T.setNeed(id,qty,page.note:GetText()))
@@ -162,76 +185,125 @@ end
 
 function U.updateWorkshop(page)
     local mode=page.mode;local query=page.search:GetText();local rows,key,label
+    local offers=mode=="RECIPES"
+    local ownOffers=offers and page.recipeMode=="OWN"
+    page.offerOwn:SetShown(offers);page.offerGuild:SetShown(offers);page.hint:SetShown(not offers)
+    for key,b in pairs(page.modeButtons) do
+        b:SetBackdropColor(unpack(key==mode and {.20,.19,.12,1} or {.07,.11,.18,1}))
+        b:SetBackdropBorderColor(unpack(key==mode and gold or {.30,.29,.26}))
+    end
+    page.materials.onSelect=nil
+    page.offerOwn:SetBackdropBorderColor(unpack(ownOffers and gold or {.30,.29,.26}))
+    page.offerGuild:SetBackdropBorderColor(unpack(offers and not ownOffers and gold or {.30,.29,.26}))
+    page.scanButton.label:SetText(offers and "Bestand prüfen" or "Beruf erfassen")
     if mode=="CRAFT" then
         rows=T.findCrafts(query);key=function(r)return r.id end
         label=function(r)return r.name.."\n"..#r.crafters.." Hersteller · "..r.professionName end
         page.hint:SetText("Beruf und Kategorie öffnen, Produkt und Hersteller wählen und gewünschte Stückzahl angeben. Die Materialliste stammt aus seinem erfassten Beruf.")
     elseif mode=="RECIPES" then
-        rows=T.recipeOffers(query);key=function(r)return r.id end
-        label=function(r)return r.name.."\n"..#r.members.." mögliche Empfänger · "..r.ownLabel end
-        page.hint:SetText("Beruf und Kategorie öffnen oder eine Rezeptrolle ins Suchfeld ziehen. Angezeigt werden Charaktere, denen das Rezept laut Berufsdaten fehlt.")
+        rows=ownOffers and T.recipeOffers(query) or T.guildRecipeOffers(query)
+        key=function(r)return r.itemID end
+        label=function(r)
+            if ownOffers then return r.name.."\nTasche: "..r.bags.." · Bank: "..(r.bank or "?")..(r.published and " · Angeboten" or "") end
+            return r.name.."\n"..#r.providers.." Anbieter · "..r.ownLabel
+        end
     elseif mode=="SKILL" then
         rows=T.skillRecipes(query);key=function(r)return r.id end
         label=function(r)return r.name.."\n"..r.professionName end
-        page.hint:SetText("Eigene Rezepte, die noch Fertigkeitspunkte bringen können. Wähle eine geplante Anzahl an Herstellungen und melde die fehlenden Materialien als Gesuch.")
+        page.hint:SetText("Dein eigener Skillplan: Rezept und Anzahl auswählen. Material anklicken, um den Bedarf der Gilde zu sehen.")
     else
         rows=T.materialNeeds(query);key=function(r)return r.itemID end
         label=function(r)local n=0;for _ in pairs(r.people) do n=n+1 end;return r.name.."\n"..n.." Charaktere" end
         local exact=itemFromQuery(query)
         if #rows==0 and exact then rows[1]={itemID=exact,name=C.itemName(exact),people={}} end
-        page.hint:SetText("Beruf und Kategorie öffnen, Material auswählen: rechts stehen Gesuche und mögliche Skill-Rezepte. Eigenes Gesuch mit Menge veröffentlichen; 0 entfernt es.")
+        page.hint:SetText("Material auswählen. Rechts siehst du, wer es ausdrücklich sucht oder zum Berufsskillen gebrauchen kann.")
     end
     local categories=T.categoryIndex()
     local function paths(row)
         if mode=="MATERIALS" then return U.materialPaths(row,categories) end
-        return {U.recipePath(row,categories)}
+        return {U.recipePath(row.recipe or row,categories)}
     end
-    page.list:set(rows,paths,label,key,page.selected,mode,query)
+    page.list:set(rows,paths,label,key,page.selected,offers and (mode..page.recipeMode) or mode,query)
     local item=selected(rows,page.selected,key)
     if not item and mode=="MATERIALS" and #rows==1 and itemFromQuery(query) then item=rows[1];page.selected=item.itemID end
     page.product:SetShown(item~=nil);page.materials.scroll:Hide();page.materialTitle:Hide();page.crafterPrev:Hide();page.crafterNext:Hide();page.crafter:Hide()
     -- Keep active EditBoxes shown across every recalculation. Hiding an
     -- EditBox even briefly removes its keyboard focus in the game client.
-    local quantityVisible=item~=nil and mode~="RECIPES"
+    local quantityVisible=item~=nil and (not offers or ownOffers)
     local noteVisible=item~=nil and mode=="MATERIALS"
     page.quantity:SetShown(quantityVisible);page.quantity.hint:SetShown(quantityVisible)
     page.note:SetShown(noteVisible);page.note.hint:SetShown(noteVisible)
-    page.action:Hide();page.activeCrafter=nil
+    page.action:Hide();page.withdraw:Hide();page.activeCrafter=nil
     page.info.scroll:SetHeight(300);page.info.scroll:Show()
     if not item then
-        local empty=mode=="RECIPES" and "Kein erfasstes Rezept gefunden. Ziehe die konkrete Rezeptrolle aus deiner Tasche hinein oder gib ihren Namen ohne Präfix (z. B. Formel:) ein. Hat noch kein Gildenmitglied den entsprechenden Beruf erfasst, fehlen die Vergleichsdaten." or "Keine passenden Daten. Öffnet eure Berufe und gleicht die Gildendaten ab."
-        page.info:set(#rows==0 and empty or "Wähle links einen Eintrag aus.")
+        local empty="Keine passenden Daten. Öffnet eure Berufe und gleicht die Gildendaten ab."
+        if mode=="MATERIALS" then empty="Hier findest du den Materialbedarf der Gilde. Suche ein Material, z. B. Runenstoff."
+        elseif mode=="SKILL" then empty="Hier planst du deinen eigenen Beruf. Öffne dein Berufsfenster, während Salon geöffnet ist." end
+        if offers then
+            if ownOffers then
+                empty="Keine passenden ungebundenen Rezeptgegenstände in deinen erfassten Taschen oder deiner persönlichen Bank. Beim Öffnen des Addons werden die Taschen geprüft. Bankbestand beim Bankbesuch erfassen."
+            else empty="Keine passenden veröffentlichten Rezeptangebote empfangen. Gildenabgleich starten." end
+        end
+        page.info:set(#rows==0 and empty or mode=="MATERIALS" and "Material links auswählen, um Empfänger und gesuchte Mengen zu sehen." or mode=="SKILL" and "Eigenes Skill-Rezept links auswählen." or "Wähle links einen Eintrag aus.")
         return
     end
-    U.setItem(page.product,mode=="RECIPES" and itemFromQuery(query) or item.output or item.itemID);page.product.title:SetText(item.name)
+    U.setItem(page.product,item.itemID or item.output);page.product.title:SetText(item.name)
     if mode=="RECIPES" then
-        local counts=item.counts
-        local lines={"Dein Charakter: "..item.ownLabel,
-            counts.known.." weitere kennen es · "..counts.missing.." fehlt es",
-            counts.stale.." veraltet · "..counts.unknown.." ohne Rezeptdaten","", "Mögliche Empfänger:"}
-        for _,p in ipairs(item.members) do lines[#lines+1]=p.name.." · "..p.rank.."/"..p.maximum.." · "..online(p.name) end
-        if #item.members==0 then lines[#lines+1]="Noch kein Empfänger mit nachgewiesen fehlendem Rezept. Gildenabgleich starten." end
-        lines[#lines+1]="";lines[#lines+1]="Zusätzliche Lernvoraussetzungen wie Ruf und Spezialisierung bitte vor dem Versenden prüfen."
+        local lines={}
+        if ownOffers then
+            lines[#lines+1]="Taschen: "..item.bags.." · Bank: "..(item.bank or "?")
+            lines[#lines+1]=item.bankScannedAt and ("Bank erfasst: "..date("%d.%m.%Y %H:%M",item.bankScannedAt)) or "Bank noch nicht erfasst."
+            if item.published then lines[#lines+1]="Veröffentlicht: "..item.published.amount.." Stück" end
+            page.quantity.hint:SetText("Anzahl (max. "..(item.bags+(item.bank or 0))..")")
+            page.action.label:SetText(item.published and "Angebot aktualisieren" or "In Gilde anbieten")
+            page.action:Show()
+        else
+            lines[#lines+1]="Anbieter:"
+            for _,provider in ipairs(item.providers) do
+                lines[#lines+1]=provider.name..(provider.name==S.me and " (Du)" or "").." · "..provider.amount.." Stück · "..online(provider.name)
+                lines[#lines+1]="Angeboten: "..date("%d.%m.%Y %H:%M",provider.publishedAt)..(time()-provider.publishedAt>M.STALE and " · alter Stand" or "")
+            end
+        end
+        if item.recipe then
+            local counts=item.counts
+            lines[#lines+1]="";lines[#lines+1]="Dein Charakter: "..item.ownLabel
+            lines[#lines+1]=counts.known.." weitere kennen es · "..counts.missing.." fehlt es"
+            lines[#lines+1]=counts.stale.." veraltet · "..counts.unknown.." ohne Rezeptdaten"
+            if ownOffers then
+                lines[#lines+1]=""
+                lines[#lines+1]="Mögliche Empfänger:"
+                for _,p in ipairs(item.members) do lines[#lines+1]=p.name.." · "..p.rank.."/"..p.maximum.." · "..online(p.name) end
+                if #item.members==0 then lines[#lines+1]="Noch kein Empfänger mit nachgewiesen fehlendem Rezept." end
+            end
+        else
+            lines[#lines+1]="";lines[#lines+1]=item.matchCount>1 and "Mehrere passende Rezepte gefunden. Lernstatus bitte im Spiel prüfen." or "Noch kein eindeutig passendes Gildenrezept erfasst."
+        end
+        lines[#lines+1]="";lines[#lines+1]="Lernvoraussetzungen beim Empfänger prüfen. Weitergabe erfolgt per WoW-Post oder Handel."
+        page.withdraw:SetShown(item.published~=nil)
+        page.info.scroll:SetHeight(248)
         page.info:set(table.concat(lines,"\n"));return
     elseif mode=="SKILL" then
         local crafts=tonumber(page.quantity:GetText()) or 1
         if not M.number(crafts,1,10000) then crafts=1 end
         local planned={};for _,r in ipairs(item.reagents or {}) do planned[#planned+1]={itemID=r.itemID,count=r.count*crafts} end
         page.info.scroll:SetHeight(66);page.info:set("Beruf: "..item.professionName.."\nMögliche Fertigkeitspunkte, tatsächlichen Fortschritt im Spiel prüfen.")
-        page.materialTitle:SetText("Benötigte Materialien für den Skillplan");page.materialTitle:Show();page.materials.scroll:Show();page.materials:set(planned,true)
+        page.materialTitle:SetText("Material für deinen Skillplan · Anklicken für Gildenbedarf");page.materialTitle:Show();page.materials.scroll:Show();page.materials:set(planned,true)
+        page.materials.onSelect=function(id)
+            page.mode="MATERIALS";page.search:SetText("item:"..id);page.selected=id;U.dirty=true
+        end
         page.quantity.hint:SetText("Geplante Herstellungen");page.quantity:Show();page.quantity.hint:Show();page.action:Show();page.action.label:SetText("Fehlende Materialien melden")
         return
     elseif mode=="MATERIALS" then
         local people={};for _,p in pairs(item.people) do people[#people+1]=p end
         table.sort(people,function(a,b) if (a.amount~=nil)~=(b.amount~=nil) then return a.amount~=nil end;return a.name<b.name end)
-        local lines={}
+        local lines={"Wer benötigt dieses Material?",""}
         for _,p in ipairs(people) do
-            lines[#lines+1]=p.name.." · "..online(p.name)
-            if p.amount then lines[#lines+1]="Gesucht: "..p.amount.." Stück"..(p.note~="" and " · "..p.note or "") end
+            lines[#lines+1]=p.name..(p.name==S.me and " (Du)" or "").." · "..online(p.name)
+            if p.amount then lines[#lines+1]="|cff63d78cGesucht: "..p.amount.." Stück|r"..(p.note~="" and " · "..p.note or "") end
             if #p.examples>0 then lines[#lines+1]="Möglicher Skillbedarf:";for _,example in ipairs(p.examples) do lines[#lines+1]=example end end
             lines[#lines+1]=""
         end
-        if #lines==0 then lines[1]="Aktuell keine passenden Gesuche erfasst." end
+        if #people==0 then lines[#lines+1]="Aktuell keine passenden Gesuche erfasst." end
         page.info.scroll:SetHeight(216);page.info:set(table.concat(lines,"\n"))
         page.quantity.hint:SetText("Gesuchte Menge (0 = löschen)");page.quantity:Show();page.quantity.hint:Show();page.note:Show();page.note.hint:Show();page.action:Show();page.action.label:SetText("Eigenen Materialbedarf melden")
         return

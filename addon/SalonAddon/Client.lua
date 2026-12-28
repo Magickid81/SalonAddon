@@ -22,7 +22,7 @@ function C.identity()
     return M.character(name),realm
 end
 
--- Follow the native category ancestry while the owner's profession is open.
+-- Follow the native category ancestry when the client has category data.
 local function recipeCategory(api,id,cache)
     if not M.number(id,1,10000000) then return nil end
     if cache[id]~=nil then return cache[id] or nil end
@@ -31,41 +31,70 @@ local function recipeCategory(api,id,cache)
     while M.number(current,1,10000000) and not seen[current] and #path<6 do
         seen[current]=true
         local info=C.call(api.GetCategoryInfo,current)
-        if type(info)~="table" or type(info.name)~="string" then break end
+        if type(info)~="table" or type(info.name)~="string" then
+            cache[id]=false
+            return nil
+        end
         local name=M.clean(info.name,100)
         if name~="" then table.insert(path,1,name) end
         current=info.parentCategoryID
     end
+    if M.number(current,1,10000000) then path={} end
     cache[id]=#path>0 and path or false
     return cache[id] or nil
 end
 
-function C.scan(profile, now)
-    local api = C_TradeSkillUI
-    if not api or C.call(api.IsTradeSkillReady) ~= true
-        or C.call(api.IsTradeSkillLinked) ~= false or C.call(api.IsTradeSkillGuild) ~= false
-        or C.call(api.IsNPCCrafting) == true then
-        return false, "Bitte dein eigenes Berufsfenster öffnen."
-    end
-    local info = C.call(api.GetBaseProfessionInfo)
-    local ids = C.call(api.GetAllRecipeIDs)
-    if type(info) ~= "table" or not M.number(info.professionID,1,100000)
+-- Recipe IDs can sometimes be resolved even without an open profession.
+-- Only category metadata is read here; knowledge and skill are untouched.
+function C.lookupRecipeCategory(id,cache)
+    local api=C_TradeSkillUI
+    if not api then return nil end
+    local info=C.call(api.GetRecipeInfo,id)
+    if type(info)~="table" or info.recipeID and info.recipeID~=id then return nil end
+    return recipeCategory(api,info.categoryID,cache)
+end
+
+local function ownProfessionInfo(api)
+    if not api or C.call(api.IsTradeSkillReady)~=true
+        or C.call(api.IsTradeSkillLinked)~=false or C.call(api.IsTradeSkillGuild)~=false
+        or C.call(api.IsNPCCrafting)==true then return nil end
+    return C.call(api.GetBaseProfessionInfo)
+end
+
+function C.beginProfessionScan(profile,now)
+    local api=C_TradeSkillUI
+    local info=ownProfessionInfo(api)
+    if not info then return nil,"Bitte dein eigenes Berufsfenster öffnen." end
+    local ids=C.call(api.GetAllRecipeIDs)
+    if type(info)~="table" or not M.number(info.professionID,1,100000)
         or not M.number(info.skillLevel,0,10000) or not M.number(info.maxSkillLevel,1,10000)
-        or type(ids) ~= "table" or #ids == 0 or #ids > 14000 then
-        return false, "Berufsdaten sind noch nicht verfügbar."
+        or type(ids)~="table" or #ids==0 or #ids>14000 then
+        return nil,"Berufsdaten sind noch nicht verfügbar."
     end
-    local profession = {name=M.clean(info.professionName,100),rank=info.skillLevel,
+    local profession={name=M.clean(info.professionName,100),rank=info.skillLevel,
         maximum=info.maxSkillLevel,scannedAt=now,recipes={}}
-    if profession.name == "" then return false, "Berufsname fehlt noch." end
-    local categories={}
-    for _, id in ipairs(ids) do
-        local recipe = C.call(api.GetRecipeInfo, id)
-        if not M.number(id,1,10000000) or type(recipe) ~= "table"
-            or type(recipe.learned) ~= "boolean" or type(recipe.name) ~= "string" then
-            return false, "Rezeptdaten werden geladen; bisherigen Stand behalten."
+    if profession.name=="" then return nil,"Berufsname fehlt noch." end
+    return {profile=profile,pid=info.professionID,profession=profession,ids=ids,index=1,categories={}}
+end
+
+function C.stepProfessionScan(job,maxRows)
+    local api=C_TradeSkillUI
+    local info=ownProfessionInfo(api)
+    local profession=job.profession
+    if type(info)~="table" or info.professionID~=job.pid or info.skillLevel~=profession.rank
+        or info.maxSkillLevel~=profession.maximum then
+        return false,"Berufsfenster gewechselt; bisherigen Datenstand behalten."
+    end
+    local deadline=debugprofilestop and debugprofilestop()+1.5
+    for i=job.index,math.min(#job.ids,job.index+maxRows-1) do
+        local id=job.ids[i]
+        local recipe=C.call(api.GetRecipeInfo,id)
+        if not M.number(id,1,10000000) or type(recipe)~="table"
+            or type(recipe.learned)~="boolean" or type(recipe.name)~="string" then
+            return false,"Rezeptdaten werden geladen; bisherigen Stand behalten."
         end
-        local link = C.call(api.GetRecipeItemLink, id)
-        local entry={learned=recipe.learned,name=M.clean(recipe.name,160),category=recipeCategory(api,recipe.categoryID,categories),
+        local link=C.call(api.GetRecipeItemLink,id)
+        local entry={learned=recipe.learned,name=M.clean(recipe.name,160),category=recipeCategory(api,recipe.categoryID,job.categories),
             output=type(link)=="string" and tonumber(link:match("item:(%d+)")) or nil}
         if recipe.learned then
             local reagents,_,schematic=C.reagents(id)
@@ -77,10 +106,12 @@ function C.scan(profile, now)
             entry.reagents=reagents
             entry.skillUp=recipe.canSkillUp==true and info.skillLevel<info.maxSkillLevel
         end
-        profession.recipes[id]=entry
+        profession.recipes[id]=entry;job.index=i+1
+        if deadline and debugprofilestop()>=deadline then break end
     end
-    profile.professions[info.professionID] = profession
-    return true, profession.name .. ": " .. #ids .. " Rezepte erfasst."
+    if job.index<=#job.ids then return nil end
+    job.profile.professions[job.pid]=profession
+    return true,profession.name..": "..#job.ids.." Rezepte erfasst."
 end
 
 function C.refreshProfessions(profile)
@@ -140,6 +171,139 @@ function C.itemName(id)
     local name=C.call(C_Item and C_Item.GetItemInfo,id)
     if not name then C.call(C_Item and C_Item.RequestLoadItemDataByID,id) end
     return name or ("Gegenstand #" .. id)
+end
+
+local recipeProfessions={[1]=165,[2]=197,[3]=202,[4]=164,[5]=185,[6]=171,[7]=129,[8]=333,[9]=356,[10]=755,[11]=773}
+local function readable(value)
+    return not issecretvalue or not issecretvalue(value)
+end
+
+local function recipeSlot(bag,slot,rows,types)
+    local container=C_Container
+    local info=C.call(container.GetContainerItemInfo,bag,slot)
+    if not info then
+        local id=C.call(container.GetContainerItemID,bag,slot)
+        return readable(id) and (id==nil or id==0)
+    end
+    local id=info.itemID
+    if not readable(id) or not M.number(id,1,10000000) then return false end
+    local kind=types[id]
+    if kind==nil then
+        local _,_,subtype,_,_,classID,subclassID=C.call(C_Item and C_Item.GetItemInfoInstant,id)
+        if not readable(classID) or type(classID)~="number" then C.call(C_Item and C_Item.RequestLoadItemDataByID,id);return false end
+        local recipeClass=Enum and Enum.ItemClass and Enum.ItemClass.Recipe or 9
+        if not readable(subclassID) then subclassID=nil end
+        if not readable(subtype) or type(subtype)~="string" then subtype=nil end
+        kind=classID==recipeClass and {professionID=recipeProfessions[subclassID],professionName=subtype} or false
+        types[id]=kind
+    end
+    if not kind then return true end
+    local bound=info.isBound
+    if bound==nil then
+        local loc=C.call(ItemLocation and ItemLocation.CreateFromBagAndSlot,ItemLocation,bag,slot)
+        if loc then bound=C.call(C_Item and C_Item.IsBound,loc) end
+    end
+    if not readable(bound) or type(bound)~="boolean" then return false end
+    if bound or C.call(C_Item and C_Item.IsItemBindToAccount,id)==true then return true end
+    local quantity=info.stackCount
+    if not readable(quantity) or not M.number(quantity,1,100000) then return false end
+    local row=rows[id]
+    if not row then
+        local name=info.itemName
+        if not readable(name) or type(name)~="string" or name=="" then name=C.itemName(id) end
+        row={itemID=id,name=M.clean(name,160),professionID=kind.professionID,
+            professionName=kind.professionName or "Rezeptrollen",count=0}
+        rows[id]=row
+    end
+    row.count=row.count+quantity
+    return true
+end
+
+-- Bags are scanned only when the user opens or explicitly refreshes Salon.
+function C.captureBagRecipes()
+    if not C_Container then return false end
+    local rows,types={},{}
+    local last=Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag or NUM_BAG_SLOTS or 4
+    local complete=true
+    for bag=0,last do
+        local slots=C.call(C_Container.GetContainerNumSlots,bag) or 0
+        for slot=1,slots do if not recipeSlot(bag,slot,rows,types) then complete=false end end
+    end
+    S.bagRecipes=rows;S.bagRecipesAt=time()
+    S.bagRecipesComplete=complete
+    return complete
+end
+
+-- Forever's personal bank uses purchased character bank tabs. Capture a
+-- bounded number of slots per tick and keep the last complete snapshot.
+function C.scheduleBankRecipes()
+    if S.bankOpen then
+        S.bankRecipeJob=nil;S.bankRecipeScanAt=GetTime()+.3
+        S.bankRecipeRetries=0
+    end
+end
+
+function C.tickBankRecipes()
+    if not S.bankOpen then return end
+    local now=GetTime()
+    if S.bankRecipeScanAt and now>=S.bankRecipeScanAt then
+        S.bankRecipeScanAt=nil
+        local bankType=Enum and Enum.BankType and Enum.BankType.Character or 0
+        local tabs=C.call(C_Bank and C_Bank.FetchPurchasedBankTabIDs,bankType)
+        local job={tabs={},tab=1,slot=1,rows={},types={},nextAt=now,complete=true}
+        if type(tabs)=="table" then
+            for _,id in ipairs(tabs) do
+                if M.number(id,6,14) then
+                    local slots=C.call(C_Container and C_Container.GetContainerNumSlots,id)
+                    if M.number(slots,1,1000) then job.tabs[#job.tabs+1]={id=id,slots=slots}
+                    else job.complete=false end
+                else job.complete=false end
+            end
+        end
+        if #job.tabs>0 then S.bankRecipeJob=job
+        elseif (S.bankRecipeRetries or 0)<2 then
+            S.bankRecipeRetries=(S.bankRecipeRetries or 0)+1;S.bankRecipeScanAt=now+1
+        end
+    end
+    local job=S.bankRecipeJob
+    if not job or now<job.nextAt then return end
+    local deadline=debugprofilestop and debugprofilestop()+1.5
+    for _=1,32 do
+        local tab=job.tabs[job.tab]
+        if not tab then break end
+        if not recipeSlot(tab.id,job.slot,job.rows,job.types) then job.complete=false end
+        job.slot=job.slot+1
+        if job.slot>tab.slots then job.tab=job.tab+1;job.slot=1 end
+        if deadline and debugprofilestop()>=deadline then break end
+    end
+    job.nextAt=now+.1
+    if job.tab>#job.tabs then
+        S.bankRecipeJob=nil
+        if job.complete then
+            S.character.bankRecipes={entries=job.rows,scannedAt=time()}
+            S.refresh()
+        elseif (S.bankRecipeRetries or 0)<2 then
+            S.bankRecipeRetries=(S.bankRecipeRetries or 0)+1;S.bankRecipeScanAt=now+1
+        end
+    end
+end
+
+function C.recipeInventory()
+    local rows={}
+    local bank=S.character.bankRecipes
+    local function add(source,field)
+        for id,entry in pairs(source or {}) do
+            local row=rows[id]
+            if not row then
+                row={itemID=id,name=entry.name,professionID=entry.professionID,professionName=entry.professionName,
+                    bags=0,bank=bank and 0 or nil,bankScannedAt=bank and bank.scannedAt}
+                rows[id]=row
+            end
+            row[field]=entry.count
+        end
+    end
+    add(S.bagRecipes,"bags");add(bank and bank.entries,"bank")
+    return rows
 end
 
 function C.query(text)

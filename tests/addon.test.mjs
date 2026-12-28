@@ -91,21 +91,21 @@ check('Inactivity filter sorts offline characters and marks unknown values',`
  assert(#rows==2 and rows[1].name=='B' and rows[2].name=='A' and unknown==1)`);
 check('Real UI lifecycle builds all eight tabs, updates without frame leaks',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.ready and S.Guild.registered)
- S.scan();S.UI.toggle();assert(#S.UI.pages==8)
+ ScanForTest();S.UI.toggle();assert(#S.UI.pages==8)
  for i=1,8 do S.UI.select(i);S.UI.dirty=true;S.UI.update() end
  local before=FRAME_COUNT
  for i=1,25 do S.UI.dirty=true;S.UI.update() end
  assert(FRAME_COUNT==before)
  assert(S.UI.frame:IsShown());SlashCmdList.SALONADDON();assert(not S.UI.frame:IsShown())`,{full:true});
 check('UI shows workshop, orders and guild member states',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.scan();S.UI.toggle()
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();S.UI.toggle()
  S.UI.select(2);S.UI.pages[2].selected=100;S.UI.dirty=true;S.UI.update()
  S.UI.select(3);S.UI.pages[3].selected=100;S.UI.dirty=true;S.UI.update()
  S.UI.select(4);S.UI.pages[4].selected=100;S.UI.dirty=true;S.UI.update()
  assert(S.UI.pages[4].memberCount:GetText():find('3 Charaktere',1,true))`,{full:true});
 
 check('Own recipe status stays pinned with a large roster and on every member-filter page',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest())
  local G=S.Guild;for i=1,90 do G.roster['A Mitglied '..i]={rankIndex=4,online=false} end
  S.UI.toggle();S.UI.select(4);local page=S.UI.pages[4];page.selected=100;S.UI.dirty=true;S.UI.update()
  assert(page.ownCard:IsShown() and page.ownName:GetText():find(S.me,1,true))
@@ -115,7 +115,7 @@ check('Own recipe status stays pinned with a large roster and on every member-fi
  assert(page.memberPage==8 and page.ownCard:IsShown() and page.ownStatus:GetText():find('Kennt das Rezept',1,true))`,{full:true});
 
 check('Craft quantity and material note preserve keyboard focus across live recalculation',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan());S.UI.toggle();S.UI.select(2)
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());S.UI.toggle();S.UI.select(2)
  local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
  page.quantity.focus=true;page.quantity:SetText('1');S.UI.update();assert(page.quantity.focus)
  page.quantity:SetText('12');S.UI.update();assert(page.quantity.focus and page.quantity:GetText()=='12')
@@ -124,7 +124,7 @@ check('Craft quantity and material note preserve keyboard focus across live reca
  page.note:SetText('Runenstoff');S.UI.update();assert(page.note.focus and page.note:GetText()=='Runenstoff')`,{full:true});
 
 check('Own manufacturer exposes a private test order and exercises both roles without wire records',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan());S.UI.toggle();S.UI.select(2)
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());S.UI.toggle();S.UI.select(2)
  local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
  assert(page.action:IsShown() and page.action.label:GetText()=='Lokalen Testauftrag anlegen')
  page.quantity:SetText('12');S.UI.update();page.action.scripts.OnClick(page.action)
@@ -134,20 +134,86 @@ check('Own manufacturer exposes a private test order and exercises both roles wi
  assert(T.own().tests[id].state=='RECEIVED' and next(T.own().orders)==nil)
  assert(not T.encode('O',NOW):find(id,1,true));assert(T.transition(id,'ARCHIVE'));assert(next(T.own().tests)==nil)`,{full:true});
 
-check('Recipe offers remain searchable without other guild scans and show the own recipe status',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
- local T=S.Workshop;local rows=T.recipeOffers('Testschwert')
- assert(#rows==1 and #rows[1].members==0 and rows[1].ownState=='known' and rows[1].counts.unknown==2)
- local missing=T.recipeOffers('Testhelm');assert(#missing==1 and missing[1].ownState=='missing')
- assert(#T.recipeOffers('Pläne: Testschwert')==1)
- assert(#T.recipeOffers('Formel')==0)
- S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.mode='RECIPES';page.search:SetText('Testschwert');S.UI.update()
- assert(page.list.rows[1]:IsShown())
- for _,row in ipairs(page.list.rows) do if row.data and row.data.id==100 then row.scripts.OnClick(row) end end
- S.UI.update();assert(page.product:IsShown())`,{full:true});
+check('Large profession scans are atomic, time-sliced, and stop on closing Salon',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ local reads=0;C_TradeSkillUI.GetAllRecipeIDs=function()local ids={};for i=1,36 do ids[i]=i end;return ids end
+ C_TradeSkillUI.GetRecipeInfo=function(id)reads=reads+1;return {name='Rezept '..id,learned=false,categoryID=41} end
+ assert(not S.scan() and reads==0)
+ S.UI.toggle();S.scanAt=nil;assert(S.scan());S.frame.scripts.OnUpdate(nil,.25)
+ assert(reads==12 and not S.character.professions[164])
+ S.UI.frame:Hide();CLOCK=CLOCK+1;S.frame.scripts.OnUpdate(nil,.25)
+ assert(reads==12 and not S.character.professions[164] and not S.scanJob)
+ S.UI.toggle();S.scanAt=nil;assert(S.scan())
+ for i=1,3 do CLOCK=CLOCK+1;S.frame.scripts.OnUpdate(nil,.25) end
+ assert(S.character.professions[164].recipes[36] and not S.scanJob)
+ `,{full:true});
+
+check('Recipe offers use real unbound bag items and cached personal bank items, scanned only on opening',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest())
+ local T,G=S.Workshop,S.Guild
+ local bagReads=0;local bankReads=0
+ local items={[5001]={itemID=5001,itemName='Pläne: Testschwert',stackCount=2,isBound=false},
+ [5002]={itemID=5002,itemName='Pläne: Testhelm',stackCount=1,isBound=false},
+ [5003]={itemID=5003,itemName='Pläne: Gebunden',stackCount=1,isBound=true},
+ [5004]={itemID=5004,itemName='Erz',stackCount=1,isBound=false}}
+ C_Container={GetContainerNumSlots=function(bag)return bag==0 and 3 or bag==6 and 1 or 0 end,
+ GetContainerItemInfo=function(bag,slot)
+   if bag==0 then bagReads=bagReads+1;return items[({5001,5003,5004})[slot]]
+   elseif bag==6 then bankReads=bankReads+1;return items[5002] end
+ end}
+ C_Bank={FetchPurchasedBankTabIDs=function(kind)assert(kind==0);return {6} end}
+ C_Item.GetItemInfoInstant=function(id)return id,'Rezept','Schmiedekunst','',10,id==5004 and 7 or 9,4 end
+ assert(#T.recipeOffers('')==0 and bagReads==0)
+ S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2]
+ local rows=T.recipeOffers('Testschwert')
+ assert(#rows==1 and rows[1].itemID==5001 and rows[1].bags==2 and rows[1].ownState=='known')
+ assert(#T.recipeOffers('')==1 and #T.recipeOffers('Gebunden')==0)
+ page.mode='RECIPES';page.search:SetText('item:5001');S.UI.update()
+ for _,row in ipairs(page.list.rows) do if row.data and row.data.itemID==5001 then row.scripts.OnClick(row) end end
+ S.UI.update();assert(page.product:IsShown() and page.product.itemIcon.itemID==5001 and bagReads==3)
+ S.frame.scripts.OnEvent(nil,'BANKFRAME_OPENED');CLOCK=CLOCK+1;S.frame.scripts.OnUpdate(nil,.25)
+ S.frame.scripts.OnEvent(nil,'BANKFRAME_CLOSED');assert(bankReads==1)
+ local bank=T.recipeOffers('item:5002');assert(#bank==1 and bank[1].bags==0 and bank[1].bank==1 and bank[1].ownState=='missing')
+ assert(T.publishRecipeOffer(5002,1));assert(not T.publishRecipeOffer(5002,2))
+ S.UI.frame:Hide();CLOCK=CLOCK+10;S.frame.scripts.OnUpdate(nil,.25);assert(bagReads==3 and bankReads==1)
+ S.UI.toggle();assert(bagReads==6)
+ `,{full:true});
+
+check('Published recipe offers roundtrip independently and withdrawals clear cached offers',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T,G,W=S.Workshop,S.Guild,S.Wire
+ S.bagRecipes={[501]={itemID=501,name='Formel: Schutz',count=2,professionID=333,professionName='Verzauberkunst'}}
+ assert(not T.publishRecipeOffer(502,1));assert(T.publishRecipeOffer(501,2))
+ local payload=T.encode('F',NOW);assert(not T.encode('O',NOW):find('Formel: Schutz',1,true))
+ local decoded=T.decode(payload,S.me,'F',NOW);assert(decoded.offers[501].amount==2)
+ local remote=payload:gsub('Anna Rose','Bert Rose')
+ for _,chunk in ipairs(W.chunks(remote,'offer1')) do T.message(T.offerPrefix,chunk,'GUILD','Bert Rose') end
+ assert(#T.guildRecipeOffers('Formel')==1 and #T.guildRecipeOffers('Formel')[1].providers==2)
+ assert(T.withdrawRecipeOffer(501));assert(#T.guildRecipeOffers('')[1].providers==1)
+ local empty=T.encode('F',NOW):gsub('Anna Rose','Bert Rose')
+ for _,chunk in ipairs(W.chunks(empty,'offer2')) do T.message(T.offerPrefix,chunk,'GUILD','Bert Rose') end
+ assert(#T.guildRecipeOffers('')==0)
+ assert(not T.decode(remote,'Cara Rose','F',NOW))
+ `,{full:true});
+
+check('Category lookup fills saved recipe IDs on opening without modifying knowledge and stays idle when closed',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T=S.Workshop
+ S.character.professions[164]={name='Schmiedekunst',rank=300,maximum=300,scannedAt=NOW-100,recipes={
+ [100]={name='Testschwert',learned=false},[101]={name='Testhelm',learned=true}}}
+ C_TradeSkillUI.IsTradeSkillReady=function()return false end
+ C_TradeSkillUI.GetAllRecipeIDs=function()error('No profession scan allowed') end
+ local nativeReads=0
+ C_TradeSkillUI.GetRecipeInfo=function(id)nativeReads=nativeReads+1;if id==100 then return {recipeID=id,categoryID=41,learned=true} end end
+ CLOCK=CLOCK+10;S.frame.scripts.OnUpdate(nil,.25);assert(nativeReads==0)
+ S.UI.toggle();CLOCK=CLOCK+2;S.frame.scripts.OnUpdate(nil,.25)
+ assert(nativeReads==2 and T.categoryIndex()[164][100].path[2]=='Waffen' and not T.categoryIndex()[164][101])
+ assert(S.character.professions[164].scannedAt==NOW-100 and not S.character.professions[164].recipes[100].learned)
+ local decoded=T.decode(T.encode('K',NOW),S.me,'K',NOW);assert(decoded.entries[100].path[2]=='Waffen')
+ S.UI.frame:Hide();CLOCK=CLOCK+100;T.scheduleCategoryLookup();CLOCK=CLOCK+10;S.frame.scripts.OnUpdate(nil,.25)
+ assert(nativeReads==2)
+ `,{full:true});
 
 check('Native nested profession categories sync separately from existing recipe snapshots',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest())
  local T,G,W=S.Workshop,S.Guild,S.Wire
  local category=S.character.professions[164].recipes[100].category
  assert(category[1]=='Schmiedekunst' and category[2]=='Waffen')
@@ -166,7 +232,7 @@ check('Native nested profession categories sync separately from existing recipe 
  `,{full:true});
 
 check('Profession tree expands and collapses native categories and searches leaves across branches',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan());S.UI.toggle();S.UI.select(4)
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());S.UI.toggle();S.UI.select(4)
  local page=S.UI.pages[4];local tree=page.list
  assert(#tree.nodes==1 and tree.nodes[1].label=='Schmiedekunst')
  tree.rows[1].scripts.OnClick(tree.rows[1]);S.UI.update()
@@ -186,6 +252,11 @@ check('Profession tree expands and collapses native categories and searches leav
  local r=S.character.professions[164].recipes[100];r.skillUp=true
  page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()
  assert(tree.nodes[1].label=='Schmiedekunst' and tree.nodes[2].label=='Waffen' and tree.nodes[3].data.itemID==200)
+ page.mode='SKILL';page.search:SetText('Testschwert');S.UI.update()
+ page.selected=100;S.UI.dirty=true;S.UI.update()
+ assert(page.materials.rows[1].materialID==200)
+ page.materials.rows[1].itemIcon.scripts.OnClick(page.materials.rows[1].itemIcon);S.UI.update()
+ assert(page.mode=='MATERIALS' and page.selected==200 and page.search:GetText()=='item:200')
  `,{full:true});
 
 check('Enchantments distinguish two-handed, shield, weapon and armor slot restrictions',`
@@ -226,7 +297,7 @@ check('Workshop quotes requested item quantities, merges duplicate reagents, and
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  C_TradeSkillUI.GetRecipeSchematic=function(id) return {outputItemID=id+1000,quantityMin=2,quantityMax=3,
    reagentSlotSchematics={{required=true,quantityRequired=3,reagents={{itemID=200}}},{required=true,quantityRequired=1,reagents={{itemID=200}}}}} end
- assert(S.scan());local T=S.Workshop;local recipe=T.localCatalog()[100]
+ assert(ScanForTest());local T=S.Workshop;local recipe=T.localCatalog()[100]
  local quote=T.quote(recipe,5);assert(quote.crafts==3 and quote.min==6 and quote.max==9 and #quote.materials==1 and quote.materials[1].count==12)
  S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
  assert(page.product.itemIcon.itemID==1100 and page.materials.rows[1].itemIcon.itemID==200)
@@ -240,7 +311,7 @@ check('Material needs distinguish skill-up suggestions and confirmed shortages',
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  C_TradeSkillUI.GetBaseProfessionInfo=function()return {professionID=164,professionName='Schmiedekunst',skillLevel=299,maxSkillLevel=300} end
  C_TradeSkillUI.GetRecipeInfo=function(id)return {name='Skillrezept',learned=id==100,canSkillUp=true} end
- S.scan();local T=S.Workshop
+ ScanForTest();local T=S.Workshop
  local rows=T.materialNeeds('item:200');assert(#rows==1 and rows[1].people[S.me].amount==nil and #rows[1].people[S.me].examples==1)
  assert(not T.skillPlan(100,5)) -- unknown bank, no false claim of shortage
  S.character.lastBank=NOW;assert(T.skillPlan(100,5))
@@ -256,7 +327,7 @@ check('Two isolated player stores exchange an order through the complete workflo
    T.context(key);return {db=S.db,character=S.character,name=name}
  end
  local function use(p) S.db=p.db;S.character=p.character;S.me=p.name;T.context(key) end
- local requester=player('Anna Rose');local crafter=player('Bert Rose');assert(S.scan())
+ local requester=player('Anna Rose');local crafter=player('Bert Rose');assert(ScanForTest())
  local function deliver(payload,sender,receiver,prefix,token)
    use(receiver);for _,part in ipairs(W.chunks(payload,token)) do assert(T.message(prefix,part,'GUILD',sender.name)) end
  end
@@ -278,7 +349,7 @@ check('Two isolated player stores exchange an order through the complete workflo
  use(requester);assert(T.transition(id,'ARCHIVE'));assert(#T.orders()==0)`,{full:true});
 
 check('Workshop rejects stale makers, malformed payloads, and unauthorized state changes',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.scan();local T,G,W=S.Workshop,S.Guild,S.Wire
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local T,G,W=S.Workshop,S.Guild,S.Wire
  local r=T.localCatalog()[100];r.scannedAt=NOW-8*86400
  T.cache().catalogs['Bert Rose']={entries={[100]=r}}
  assert(not T.order(100,'Bert Rose',2))
@@ -289,13 +360,13 @@ check('Workshop rejects stale makers, malformed payloads, and unauthorized state
  S.db.guilds[G.key].policy={author='Bert Rose',revision=1,recipesRead=99,recipesWrite=1,calendarRead=99,calendarWrite=99,adminRead=0}
  assert(not T.setNeed(200,20,'Test'));assert(not T.order(100,'Bert Rose',2))`,{full:true});
 check('Own profession scans do not mistake linked recipes for player knowledge',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest())
  local old=S.character.professions[164]
  C_TradeSkillUI.IsTradeSkillLinked=function()return true end
- assert(not S.scan() and S.character.professions[164]==old)
+ assert(not ScanForTest() and S.character.professions[164]==old)
  C_TradeSkillUI.IsTradeSkillLinked=function()return false end
  C_TradeSkillUI.GetRecipeInfo=function()return nil end
- assert(not S.scan() and S.character.professions[164]==old)`,{full:true});
+ assert(not ScanForTest() and S.character.professions[164]==old)`,{full:true});
 check('Ranks deny writes in both UI action and receiver checks',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
  S.db.guilds[G.key].policy={author='Bert Rose',revision=1,recipesRead=99,recipesWrite=1,calendarRead=99,calendarWrite=1,adminRead=1}
@@ -347,7 +418,7 @@ check('Sender validation rejects nonguild and visible chat channels',`
  assert(not S.db.guilds[G.key].members['Intruder Rose'])
  G.message(G.prefix,'Q','WHISPER','Bert Rose');assert(G.sendAt~=nil)`,{full:true});
 check('Queue retries server throttling and sends invisible addon data only',`
- S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.scan();local G=S.Guild
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G=S.Guild
  G.publish();local index=G.queueIndex;SEND_RESULT=3;G.tick(.2);assert(G.queueIndex==index)
  SEND_RESULT=0;G.tick(.2);assert(G.queueIndex==index+1)
  for _,sent in ipairs(SENT) do assert(sent[3]=='GUILD' and sent[1]=='SALON1') end`,{full:true});
@@ -358,7 +429,7 @@ check('Leaving the guild discards pending messages and old members',`
 check('Admin UI reads server inactivity and names rank thresholds',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.me='Magickid Eisenbart';S.Guild.roster[S.me]={rankIndex=4}
  S.UI.toggle();S.UI.select(7);assert(S.UI.tab==7)
- local page=S.UI.pages[7];assert(page.inactiveCount:GetText():find('1 länger als 30',1,true))
+ local page=S.UI.pages[7];assert(page.inactiveCount:GetText():find('1 länger als 30',1,true) and page.days.hint:GetWidth()>=200)
  page.mode='permissions';S.UI.dirty=true;S.UI.update()
  assert(page.policyInfo:GetText():find('Du kannst die Rechte ändern',1,true))`,{full:true});
 test('No public chat or guild-bank access appears in the shipped implementation',()=>{

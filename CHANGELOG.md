@@ -1,3 +1,9 @@
+# 0.5.0 – Rezeptgegenstände und Gildenangebote (lokale Testversion)
+
+- Rezepte anbieten zeigt ungebundene Rezeptgegenstände aus Taschen und persönlicher Bank, mit Lernstatus bei eindeutiger Zuordnung. Veröffentlichen und Zurückziehen eigener Gildenangebote; Anbieteransicht für Mitglieder.
+- Taschen nur beim Öffnen oder manuellen Aktualisieren. Bankstand beim Bankbesuch in kleinen Paketen. Berufsscans und automatische Kategorieabfragen nur bei geöffnetem Salon-Fenster, Gildenaustausch weiter gedrosselt im Hintergrund.
+- Klarere Arbeitsbereiche „Wer braucht Material?“ und „Meinen Beruf skillen“, direkter Sprung aus dem Skillplan zum Materialbedarf. Beschriftung der Offline-Tage verbreitert.
+
 # 0.4.0 – Berufsbäume (lokale Testversion)
 
 - Berufe & Material und Gildenrezepte nach Beruf und nativen, aufklappbaren WoW-Berufskategorien strukturiert; Suche öffnet passende Zweige.
