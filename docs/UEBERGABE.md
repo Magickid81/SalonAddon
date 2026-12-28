@@ -14,9 +14,9 @@ GitHub: https://github.com/Magickid81/SalonAddon. Benutzer sollen **über CurseF
 
 ## Prüfen und bauen
 
-`npm ci`, `npm test`, `npm run build`. 25 Tests bestanden, ZIP-Struktur/Textur/Dateien geprüft. `artifacts/SalonAddon-Forever-0.1.0.zip` ist das vorbereitete Vorabpaket. Englischsprachige CurseForge-Beschreibung und Einreichungshinweise liegen unter `distribution/`, dort auch das quadratische Logo. CI unter `.github/workflows/check.yml` führt Tests und Paketbau aus.
+`npm ci`, `npm test`, `npm run build`. Version 0.2.0: 28 Tests bestanden, ZIP-Struktur/Textur/Dateien geprüft. `artifacts/SalonAddon-Forever-0.2.0.zip` ist das aktuelle Vorabpaket. GitHub-Release `v0.2.0-alpha.1`, CurseForge Alpha-Datei **10668394** am 28.12.2026 erfolgreich hochgeladen ([Workflow](https://github.com/Magickid81/SalonAddon/actions/runs/52217750802)); Moderationsfreigabe offen. Die Version wurde bei geschlossenem WoW im Nutzerclient `E:\Spiele\WOW\World of Warcraft\_forever_\Interface\AddOns\SalonAddon` installiert, alle 14 Dateiprüfsummen stimmen. Vorherigen Addonordner gesichert, gespeicherte Einstellungen außerhalb des Ordners erhalten. Englischsprachige aktuelle CurseForge-Beschreibung und Einreichungshinweise liegen unter `distribution/`, dort auch das quadratische Logo. Die bisherige externe Projektbeschreibung muss der Nutzer noch durch die aktualisierte Beschreibung ersetzen. CI unter `.github/workflows/check.yml` führt Tests und Paketbau aus.
 
-Eine Spielprüfung ist noch nicht erfolgt. Keine offiziellen Clients steuern oder verändern und keinen Spieltest behaupten. Bestehende andere Insel-Projekte wurden nicht geändert. Die Spiel- und Mehrclientabnahme sowie die wirkliche CurseForge-Installation/Updateprüfung bleiben offen.
+Der Nutzer hat 0.1.0 im offiziellen Forever-Client selbst ausprobiert und die Oberfläche kritisiert. Die eigenständige Prüfung von 0.2.0 im Spiel, insbesondere Auftragsablauf mit zwei echten Clients und Tooltips, steht noch aus. Spielsteuerung und offizielle Spieltests durch die KI sind nicht beauftragt. Der Nutzer hat die direkte lokale Addoninstallation zum eigenen Test ausdrücklich gewünscht. Die wirkliche CurseForge-Installation/Updateprüfung bleibt offen.
 
 ## Wesentliche Grenzen
 
