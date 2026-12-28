@@ -4,7 +4,11 @@ local W = {MAX_BYTES=400000, MAX_CHUNKS=2400}
 S.Wire = W
 
 local function escape(value)
-    return tostring(value):gsub("%%", "%%25"):gsub("\t", "%%09"):gsub("\n", "%%0A"):gsub("\r", "%%0D")
+    -- Every addon message must be valid UTF-8 by itself. ASCII percent escapes
+    -- also preserve compatibility with receivers that expect fixed 180-byte chunks.
+    return (tostring(value):gsub("[%%%z\1-\31\127-\255]",function(byte)
+        return string.format("%%%02X",byte:byte())
+    end))
 end
 local function unescape(value)
     return (value:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex,16)) end))

@@ -844,8 +844,7 @@ function T.tick(ordersOnly)
         else S.status("Handwerksdaten zu groß oder nicht verfügbar.") end
     end
     if not q or not q.messages then return false end
-    local result=C.call(C_ChatInfo and C_ChatInfo.SendAddonMessage,prefix,q.messages[q.index],"GUILD")
-    if result==nil or result==true or result==0 then
+    if G.sendPacket(prefix,q.messages[q.index]) then
         q.index=q.index+1
         if q.index>#q.messages then T.queues[prefix]=nil;S.refresh() end
     end

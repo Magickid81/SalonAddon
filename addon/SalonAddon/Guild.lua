@@ -11,6 +11,7 @@ function G.context()
     if key~=G.key then
         G.key=key;G.queue={};G.queueIndex=1;G.transfers={};G.roster={};G.requestTimes={}
         G.sendAt=nil;G.calendarAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={}
+        G.retryAt=nil;G.sendFailures=0
         if key then
             S.db.guilds[key]=S.db.guilds[key] or {members={}}
             S.character.guildData[key]=S.character.guildData[key] or {events={},signups={}}
@@ -211,17 +212,35 @@ function G.message(prefix,message,channel,sender)
     end
 end
 
+-- A thrown API error is different from a successful call returning no result.
+-- Keep the packet queued and slow down retries instead of skipping a fragment.
+function G.sendPacket(prefix,message)
+    local now=GetTime()
+    if G.retryAt and now<G.retryAt then return false end
+    local ok,result=pcall(C_ChatInfo and C_ChatInfo.SendAddonMessage,prefix,message,"GUILD")
+    if issecretvalue and issecretvalue(result) then ok=false;result=nil end
+    local success=Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0
+    if ok and (result==nil or result==true or result==success or result==0) then
+        G.retryAt=nil;G.sendFailures=0;return true
+    end
+    G.sendFailures=(G.sendFailures or 0)+1
+    G.retryAt=now+math.min(30,G.sendFailures)
+    if G.sendFailures==3 then
+        S.status("Gildendatenaustausch verzögert. Übertragung wird erneut versucht.")
+    end
+    return false
+end
+
 function G.tick(elapsed)
     if G.calendarAt and GetTime()>=G.calendarAt and not G.calendarQueue[G.calendarIndex] then G.calendarAt=nil;G.publishCalendar() end
     if G.sendAt and GetTime()>=G.sendAt then G.sendAt=nil;G.publish() end
     G.elapsed=(G.elapsed or 0)+elapsed
     if G.elapsed<0.18 then return end
     G.elapsed=0
+    if G.retryAt and GetTime()<G.retryAt then return end
     if S.Workshop and S.Workshop.tick(true) then return end
     if G.key and S.db.settings.share and G.calendarQueue[G.calendarIndex] then
-        local result=C.call(C_ChatInfo and C_ChatInfo.SendAddonMessage,G.calendarPrefix,G.calendarQueue[G.calendarIndex],"GUILD")
-        local success=Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success
-        if result==nil or result==true or result==success or result==0 then
+        if G.sendPacket(G.calendarPrefix,G.calendarQueue[G.calendarIndex]) then
             G.calendarIndex=G.calendarIndex+1
             if G.calendarIndex>#G.calendarQueue then G.calendarQueue={};G.calendarIndex=1 end
         end
@@ -232,11 +251,7 @@ function G.tick(elapsed)
         if S.Workshop then S.Workshop.tick(false) end
         return
     end
-    local result=C.call(C_ChatInfo and C_ChatInfo.SendAddonMessage,G.prefix,message,"GUILD")
-    -- Modern clients return a result enum, not a boolean. Retry throttled sends;
-    -- nil is used by clients with no explicit return value.
-    local success=Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success
-    if result==nil or result==true or result==success or result==0 then
+    if G.sendPacket(G.prefix,message) then
         G.queueIndex=G.queueIndex+1
         if G.queueIndex>#G.queue then G.queue={};G.queueIndex=1;S.refresh() end
     end

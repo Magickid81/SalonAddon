@@ -58,13 +58,18 @@ check('Chunk transfer supports UTF-8, out of order packets and duplicates',profi
  for i=102,110 do p.professions[164].recipes[i]={name=string.rep('ü',50),learned=false} end
  local data=S.Wire.encode(p,'Gilde','Anna Rose',1000001)
  local chunks=S.Wire.chunks(data,'Token12');local transfers={}
- for _,chunk in ipairs(chunks) do assert(#chunk<=240) end
+ for _,chunk in ipairs(chunks) do
+    assert(#chunk<=240)
+    assert(utf8.len(chunk),'Addon packet splits a UTF-8 character')
+ end
  assert(not S.Wire.receive(transfers,'Anna',chunks[1],1))
  assert(not S.Wire.receive(transfers,'Anna',chunks[2],2))
  assert(not S.Wire.receive(transfers,'Anna',chunks[2],3))
  local output
  for i=#chunks,3,-1 do output=S.Wire.receive(transfers,'Anna',chunks[i],4) or output end
- assert(output==data and not transfers.Anna)`);
+ assert(output==data and not transfers.Anna)
+ local decoded=S.Wire.decode(output,'Gilde','Anna Rose',1000001)
+ assert(decoded.professions[164].name=='Schmiedekunst üöä' and decoded.professions[164].recipes[110].name==string.rep('ü',50))`);
 check('Missing or mismatched chunks never commit and expire',`
  local t={};S.Wire.receive(t,'a','B:T:2:181',0)
  assert(not S.Wire.receive(t,'a','D:X:1:'..string.rep('x',180),1))
@@ -393,6 +398,33 @@ check('Two isolated player stores exchange an order through the complete workflo
  assert(T.transition(id,'RECEIVED'));send(requester,crafter,'O','Order3');assert(T.orders()[1].state=='RECEIVED')
  use(requester);assert(T.transition(id,'ARCHIVE'));assert(#T.orders()==0)`,{full:true});
 
+check('Multilingual tailoring and enchantment snapshots arrive intact from a guild peer',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T,G,W=S.Workshop,S.Guild,S.Wire;local key=G.key
+ local receiver={db=S.db,character=S.character,name=S.me}
+ local sender='Bert Rose'
+ S.db={settings={share=true,brightness=.025},guilds={[key]={members={}}}}
+ S.me=sender;S.character={guildData={[key]={events={},signups={}}},professions={}}
+ T.context(key)
+ local tailoring={name='Schneiderei',rank=200,maximum=300,scannedAt=NOW,recipes={}}
+ local enchanting={name='Verzauberkunst',rank=200,maximum=300,scannedAt=NOW,recipes={}}
+ for i=1,36 do
+    tailoring.recipes[1000+i]={name='Grüner Überwurf '..i,learned=true,output=5000+i,quantityMin=1,quantityMax=1,reagents={{itemID=200,count=2}},category={'Rüstung','Umhänge'}}
+    enchanting.recipes[2000+i]={name='Handschuhe - Überragende Stärke '..i,learned=true,reagents={{itemID=201,count=1}},category={'Verzauberungen','Handschuhe'}}
+ end
+ S.character.professions={[197]=tailoring,[333]=enchanting};S.db.characters={[sender]=S.character};T.invalidateCategories(true)
+ local profile=W.encode(G.own(),key,sender,NOW);local catalog=T.encode('C',NOW);local categories=T.encode('K',NOW)
+ S.db=receiver.db;S.character=receiver.character;S.me=receiver.name;T.context(key);T.invalidateCategories(true)
+ for i,packet in ipairs({{G.prefix,profile},{T.catalogPrefix,catalog},{T.categoryPrefix,categories}}) do
+    for _,chunk in ipairs(W.chunks(packet[2],'Peer'..i)) do
+        assert(utf8.len(chunk),'Invalid native packet');G.message(packet[1],chunk,'GUILD',sender)
+    end
+ end
+ assert(G.profiles()[sender].professions[197].recipes[1001].name=='Grüner Überwurf 1')
+ local matches=T.findCrafts('item:5001');assert(#matches==1 and matches[1].crafters[1].name==sender)
+ assert(S.Enchantments.guildRecipes()[2001].makers[sender].reagents[1].itemID==201)
+ assert(T.categoryIndex()[197][1001].path[2]=='Umhänge')
+ `,{full:true});
+
 check('Workshop rejects stale makers, malformed payloads, and unauthorized state changes',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local T,G,W=S.Workshop,S.Guild,S.Wire
  local r=T.localCatalog()[100];r.scannedAt=NOW-8*86400
@@ -646,8 +678,21 @@ check('Sender validation rejects nonguild and visible chat channels',`
 check('Queue retries server throttling and sends invisible addon data only',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G=S.Guild
  G.publish();local index=G.queueIndex;SEND_RESULT=3;G.tick(.2);assert(G.queueIndex==index)
- SEND_RESULT=0;G.tick(.2);assert(G.queueIndex==index+1)
+ SEND_RESULT=0;G.tick(.2);assert(G.queueIndex==index)
+ CLOCK=CLOCK+1;G.tick(.2);assert(G.queueIndex==index+1)
  for _,sent in ipairs(SENT) do assert(sent[3]=='GUILD' and sent[1]=='SALON1') end`,{full:true});
+check('A native send error does not advance recipe or workshop transfers',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G,T=S.Guild,S.Workshop
+ local send=C_ChatInfo.SendAddonMessage;local attempts=0
+ C_ChatInfo.SendAddonMessage=function()attempts=attempts+1;error('Rejected packet')end
+ G.publish();G.tick(.2);assert(G.queueIndex==1 and attempts==1)
+ G.tick(.2);assert(G.queueIndex==1 and attempts==1)
+ CLOCK=CLOCK+1;C_ChatInfo.SendAddonMessage=send;G.tick(.2);assert(G.queueIndex==2)
+ G.queue={};G.queueIndex=1;G.calendarAt=nil;T.ordersAt=nil;T.offersAt=nil;T.requestAt=nil;T.catalogAt=CLOCK
+ C_ChatInfo.SendAddonMessage=function()attempts=attempts+1;error('Rejected packet')end
+ assert(T.tick(false));assert(T.queues[T.catalogPrefix].index==1)
+ CLOCK=CLOCK+1;C_ChatInfo.SendAddonMessage=send;assert(T.tick(false));assert(T.queues[T.catalogPrefix].index==2)
+ `,{full:true});
 check('Leaving the guild discards pending messages and old members',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.Guild.publish();assert(#S.Guild.queue>0)
  GUILD=nil;S.Guild.context();assert(not S.Guild.key and #S.Guild.queue==0)

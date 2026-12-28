@@ -1,3 +1,8 @@
+# 0.6.5 – Gildendatenaustausch (lokale Testversion)
+
+- Rezept-, Handwerks-, Kategorie- und Kalenderpakete kodieren Sonderzeichen als ASCII-Escapes, damit Umlaute nicht zwischen zwei Addon-Nachrichten getrennt werden. Der bestehende Decoder und das Paketformat bleiben kompatibel.
+- Native Sendefehler überspringen keine Datenpakete mehr. Fehlgeschlagene Übertragungen werden mit zunehmend verzögerten Wiederholungen fortgesetzt.
+
 # 0.6.4 – Instanzsuche (lokale Testversion)
 
 - Volltextsuche über alle verfügbaren Dungeon- und Raidnamen, auf Deutsch und Englisch, unabhängig von der aktuellen Listenseite. Trefferzahl und Seitenanzeige passen sich beim Tippen an.

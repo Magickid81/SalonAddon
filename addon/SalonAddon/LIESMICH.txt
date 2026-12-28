@@ -1,4 +1,4 @@
-Salon Addon 0.6.4 - lokale Testversion für WoW Forever (16001)
+Salon Addon 0.6.5 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
