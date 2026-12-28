@@ -10,7 +10,7 @@ WoW Forever, eigenständiges Gildenaddon namens Salon Addon. Keine Gildenbank. G
 
 Alle acht Registerkarten und die dazugehörigen Module liegen in `addon/SalonAddon`. Komplette Berufsscans werden atomar übernommen. Unsichtbarer Gildenaustausch mit begrenzten, gedrosselten Paketübertragungen, aktueller Gildenmitgliedschaft als Empfangsfilter und Rechteprüfung beim Empfang. Fremde Änderungsidentitäten werden nicht angenommen. Kein Code für einen separaten Windows-Updater ist enthalten: Der Nutzer hat das ausdrücklich abgelehnt.
 
-GitHub: https://github.com/Magickid81/SalonAddon. Benutzer sollen **über CurseForge installieren und aktualisieren**. Der Nutzer hat das Projekt mit ID **1911120** angelegt und den Upload-Token als GitHub Actions Secret `CURSEFORGE_API_TOKEN` hinterlegt. Uploadworkflow und Versionsprüfung liegen in `.github/workflows/curseforge.yml` und `scripts/publish_curseforge.py`. Die erste Freigabe steht aus. Als gemeinsamen Fehlertracker die externen GitHub Issues in CurseForge verlinken; die Einstellung dort ist noch nicht bestätigt.
+GitHub: https://github.com/Magickid81/SalonAddon. Benutzer sollen **über CurseForge installieren und aktualisieren**. Der Nutzer hat das Projekt mit ID **1911120** angelegt und den Upload-Token als GitHub Actions Secret `CURSEFORGE_API_TOKEN` hinterlegt. Uploadworkflow und Versionsprüfung liegen in `.github/workflows/curseforge.yml` und `scripts/publish_curseforge.py`. Der erste Alpha-Upload war erfolgreich: Datei-ID **10667928**, [Workflow](https://github.com/Magickid81/SalonAddon/actions/runs/52213822262), WoW 1.60.1. Die erste Freigabe steht aus. Als gemeinsamen Fehlertracker die externen GitHub Issues in CurseForge verlinken; die Einstellung dort ist noch nicht bestätigt.
 
 ## Prüfen und bauen
 
