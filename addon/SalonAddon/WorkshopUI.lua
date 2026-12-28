@@ -134,11 +134,23 @@ function U.workshopPage(page)
     page.quantity=edit(page,450,489,210,"Gewünschte Stückzahl",5);page.quantity:SetNumeric(true);page.quantity:SetText("1")
     page.quantity.hint:SetWidth(242)
     page.quantity:SetScript("OnTextChanged",function() U.dirty=true end)
+    page.quantity:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     page.note=edit(page,450,410,530,"Optional: Beruf / Rezept / Hinweis",120)
     page.action=button(page,688,487,302,34,"Bestellen",function()
         local qty=tonumber(page.quantity:GetText())
         if page.mode=="CRAFT" and page.activeCrafter and page.selected then
-            local ok,msg=T.order(page.selected,page.activeCrafter.name,qty);status(ok,msg);if ok then U.select(3) end
+            local crafter=page.activeCrafter;local ok,msg,orderID
+            if not T.quote(crafter.recipe,1) or time()-crafter.recipe.scannedAt>M.STALE then
+                if crafter.name==S.me then S.scan() end
+                return
+            elseif not M.number(qty,1,10000) then
+                S.status("Bitte eine Stückzahl zwischen 1 und 10000 eingeben.");return
+            elseif crafter.name==S.me then ok,msg,orderID=T.testOrder(page.selected,qty)
+            else ok,msg,orderID=T.order(page.selected,crafter.name,qty) end
+            status(ok,msg)
+            if ok then
+                local orders=U.pages[3];orders.mode="ALL";orders.selected=orderID;orders.listPage=1;U.select(3)
+            end
         elseif page.mode=="MATERIALS" then
             local id=page.selected or itemFromQuery(page.search:GetText())
             status(T.setNeed(id,qty,page.note:GetText()))
@@ -156,7 +168,7 @@ function U.updateWorkshop(page)
         page.hint:SetText("Produkt auswählen, Hersteller wählen und gewünschte Stückzahl angeben. Die Materialliste stammt aus seinem erfassten Beruf.")
     elseif mode=="RECIPES" then
         rows=T.recipeOffers(query);key=function(r)return r.id end
-        label=function(r)return r.name.."\n"..#r.members.." mögliche Empfänger" end
+        label=function(r)return r.name.."\n"..#r.members.." mögliche Empfänger · "..r.ownLabel end
         page.hint:SetText("Eine Rezeptrolle hineinziehen oder nach dem Rezeptnamen suchen. Angezeigt werden Charaktere, denen das Rezept laut Berufsdaten fehlt.")
     elseif mode=="SKILL" then
         rows=T.skillRecipes(query);key=function(r)return r.id end
@@ -174,16 +186,27 @@ function U.updateWorkshop(page)
     local item=selected(rows,page.selected,key)
     if not item and mode=="MATERIALS" and #rows==1 and itemFromQuery(query) then item=rows[1];page.selected=item.itemID end
     page.product:SetShown(item~=nil);page.materials.scroll:Hide();page.materialTitle:Hide();page.crafterPrev:Hide();page.crafterNext:Hide();page.crafter:Hide()
-    page.quantity:Hide();page.quantity.hint:Hide();page.action:Hide();page.note:Hide();page.note.hint:Hide();page.activeCrafter=nil
+    -- Keep active EditBoxes shown across every recalculation. Hiding an
+    -- EditBox even briefly removes its keyboard focus in the game client.
+    local quantityVisible=item~=nil and mode~="RECIPES"
+    local noteVisible=item~=nil and mode=="MATERIALS"
+    page.quantity:SetShown(quantityVisible);page.quantity.hint:SetShown(quantityVisible)
+    page.note:SetShown(noteVisible);page.note.hint:SetShown(noteVisible)
+    page.action:Hide();page.activeCrafter=nil
     page.info.scroll:SetHeight(300);page.info.scroll:Show()
     if not item then
-        page.info:set(#rows==0 and "Keine passenden Daten. Öffnet eure Berufe und gleicht die Gildendaten ab." or "Wähle links einen Eintrag aus.")
+        local empty=mode=="RECIPES" and "Kein erfasstes Rezept gefunden. Ziehe die konkrete Rezeptrolle aus deiner Tasche hinein oder gib ihren Namen ohne Präfix (z. B. Formel:) ein. Hat noch kein Gildenmitglied den entsprechenden Beruf erfasst, fehlen die Vergleichsdaten." or "Keine passenden Daten. Öffnet eure Berufe und gleicht die Gildendaten ab."
+        page.info:set(#rows==0 and empty or "Wähle links einen Eintrag aus.")
         return
     end
     U.setItem(page.product,mode=="RECIPES" and itemFromQuery(query) or item.output or item.itemID);page.product.title:SetText(item.name)
     if mode=="RECIPES" then
-        local lines={"Mögliche Empfänger (Rezept fehlt laut erfasstem Beruf):",""}
+        local counts=item.counts
+        local lines={"Dein Charakter: "..item.ownLabel,
+            counts.known.." weitere kennen es · "..counts.missing.." fehlt es",
+            counts.stale.." veraltet · "..counts.unknown.." ohne Rezeptdaten","", "Mögliche Empfänger:"}
         for _,p in ipairs(item.members) do lines[#lines+1]=p.name.." · "..p.rank.."/"..p.maximum.." · "..online(p.name) end
+        if #item.members==0 then lines[#lines+1]="Noch kein Empfänger mit nachgewiesen fehlendem Rezept. Gildenabgleich starten." end
         lines[#lines+1]="";lines[#lines+1]="Zusätzliche Lernvoraussetzungen wie Ruf und Spezialisierung bitte vor dem Versenden prüfen."
         page.info:set(table.concat(lines,"\n"));return
     elseif mode=="SKILL" then
@@ -213,15 +236,27 @@ function U.updateWorkshop(page)
     page.activeCrafter=crafter
     page.crafterPrev:Show();page.crafterNext:Show();page.crafter:Show()
     page.crafter:SetText(crafter.name.." · "..online(crafter.name).." ("..page.crafterIndex.."/"..#item.crafters..")")
-    local quote=T.quote(crafter.recipe,tonumber(page.quantity:GetText()))
+    local amount=tonumber(page.quantity:GetText())
+    local amountValid=M.number(amount,1,10000)
+    local recipeAvailable=T.quote(crafter.recipe,1)~=nil
+    local quote=T.quote(crafter.recipe,amount)
     local stale=time()-crafter.recipe.scannedAt>M.STALE
     page.info.scroll:SetHeight(32)
-    page.info:set(stale and "Veralteter Berufsdatenstand. Neu erfassen lassen." or "Hersteller kennt dieses Rezept.")
+    if stale then page.info:set("Veralteter Berufsdatenstand. Neu erfassen lassen.")
+    elseif crafter.name==S.me then page.info:set(recipeAvailable and "Dein eigenes Rezept. Ein lokaler Testauftrag ist möglich." or "Dein eigenes Rezept. Die Materialdaten fehlen noch.")
+    else page.info:set("Hersteller kennt dieses Rezept.") end
     page.quantity.hint:SetText("Gewünschte Stückzahl");page.quantity:Show();page.quantity.hint:Show()
     page.materialTitle:Show();page.materials.scroll:Show()
     page.materialTitle:SetText(quote and ("Material für "..quote.crafts.." Herstellungen (Ertrag "..quote.min..(quote.max~=quote.min and "–"..quote.max or "")..")") or "Materialdaten noch nicht vollständig erfasst")
     page.materials:set(quote and quote.materials or {},true)
-    if quote and not stale and crafter.name~=S.me then page.action:Show();page.action.label:SetText("Bei diesem Hersteller bestellen") end
+    if not recipeAvailable or stale then
+        page.materials.scroll:Hide()
+        page.materialTitle:SetText(crafter.name==S.me and ("Öffne deinen Beruf "..crafter.recipe.professionName.." und erfasse ihn erneut.") or "Der Hersteller muss seinen Beruf erneut erfassen.")
+        if crafter.name==S.me then page.action:Show();page.action.label:SetText("Eigenen Beruf erneut erfassen") end
+    elseif not amountValid then page.materialTitle:SetText("Bitte gewünschte Stückzahl zwischen 1 und 10000 eingeben.")
+    elseif not quote then page.materialTitle:SetText("Für diese Menge kann keine Materialliste berechnet werden.")
+    elseif crafter.name==S.me then page.action:Show();page.action.label:SetText("Lokalen Testauftrag anlegen")
+    else page.action:Show();page.action.label:SetText("Bei diesem Hersteller bestellen") end
 end
 
 function U.ordersPage(page)
@@ -253,16 +288,17 @@ function U.updateOrders(page)
     end
     if U.tabs and U.tabs[3] then U.tabs[3].label:SetText(incoming>0 and "Aufträge ("..incoming..")" or "Aufträge") end
     local maxPage;page.listPage,maxPage=populate(page.list,rows,page.listPage,function(row)
-        return row.order.quantity.." × "..row.order.name.."\n"..T.labels[row.state]
+        return (row.test and "[TEST] " or "")..row.order.quantity.." × "..row.order.name.."\n"..T.labels[row.state]
     end,function(row)return row.id end,page.selected)
     page.listLabel:SetText(#rows.." Aufträge · Seite "..page.listPage.." / "..maxPage)
     local row=selected(rows,page.selected,function(r)return r.id end)
     page.product:SetShown(row~=nil);for _,b in ipairs(page.buttons) do b:Hide() end
     if not row then page.info:set("Wähle einen Auftrag oder bestelle in Berufe & Material. Neue Aufträge erscheinen nach dem Gildenabgleich.");page.materials:set({});return end
-    local o=row.order;U.setItem(page.product,o.output);page.product.title:SetText(o.quantity.." × "..o.name)
+    local o=row.order;U.setItem(page.product,o.output);page.product.title:SetText((row.test and "[TEST] " or "")..o.quantity.." × "..o.name)
     local lines={T.labels[row.state],"Besteller: "..row.requester,"Hersteller: "..o.crafter,
         o.crafts.." Herstellungen · Ertrag "..o.min..(o.min~=o.max and "–"..o.max or "")}
-    if row.state=="ACCEPTED" and not row.incoming then lines[#lines+1]="Sende die Materialien an "..o.crafter.."." end
+    if row.test then lines[#lines+1]="Nur lokal: Alle Schritte können ohne Postversand simuliert werden."
+    elseif row.state=="ACCEPTED" and not row.incoming then lines[#lines+1]="Sende die Materialien an "..o.crafter.."." end
     if row.state=="CRAFTED" and row.incoming then lines[#lines+1]="Sende die fertige Ware an "..row.requester.." zurück." end
     page.info:set(table.concat(lines,"\n"));page.materials:set(o.materials,not row.incoming)
     for i,action in ipairs(T.actions(row)) do local b=page.buttons[i];b.state=action;b.label:SetText(actionLabels[action]);b:Show() end

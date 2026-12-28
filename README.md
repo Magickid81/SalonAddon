@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.2.0 erweitert das Addon um eine Handwerksbörse. Die Spielabnahme dieser Vorabversion steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.2.1 ist eine lokale Testversion der Handwerksbörse. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -37,6 +37,7 @@ Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es w
 - **Materialbedarf:** Gegenstandsname, Item-ID oder Gegenstandslink suchen. Explizite Gesuche mit Menge und möglicher Bedarf aus Rezepten, die noch Fertigkeitspunkte bringen können, werden separat dargestellt. Mit Menge 0 lässt sich ein eigenes Gesuch löschen.
 - **Beruf skillen:** eigenes Skill-Rezept und Anzahl der geplanten Herstellungen auswählen. Die tatsächlichen Fehlmengen lassen sich als Gesuche übernehmen. Bei unklarer Bankmenge zuerst Bank öffnen oder ein manuelles Gesuch erstellen. Gesuche nach Erhalt überprüfen oder entfernen.
 - **Aufträge:** Auftraggeber bestellt, der Hersteller nimmt an. Auftraggeber verschickt Material und bestätigt den Versand. Hersteller bestätigt Erhalt, Herstellung und Rücksendung. Auftraggeber bestätigt abschließend den Erhalt. Die tatsächliche WoW-Post bzw. der Handel wird vom Spieler durchgeführt. Das Addon zeigt Empfänger, benötigte Mengen und Auftragsstatus und löst keine automatischen Post- oder Herstellungsvorgänge aus.
+- **Allein testen:** Eigener Hersteller mit erfassten Materialien auswählen und „Lokalen Testauftrag anlegen“ drücken. Im Auftragsreiter alle Schritte beider Rollen durchspielen. Dieser Test bleibt lokal. In Gildenrezepte steht der eigene Charakter immer oberhalb der gefilterten Mitgliederliste. Der Filter „Mit Rezeptdaten“ ist vorausgewählt und „Alle Mitglieder“ zeigt auch Charaktere ohne erfasste Rezepte.
 
 Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein kleines Addonfenster angekündigt; der Reiter Aufträge und der Minimap-Knopf zeigen offene neue Aufträge. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
 
@@ -74,7 +75,7 @@ npm test
 npm run build
 ```
 
-28 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+32 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 

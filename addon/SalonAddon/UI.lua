@@ -4,6 +4,7 @@ local U={pages={},tab=1,dirty=true}
 S.UI=U
 local gold={.88,.70,.34};local muted={.65,.71,.80};local white={.93,.94,.97}
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
+local roseIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseIcon"
 local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Dungeons","Kalender","Admin","Einstellungen"}
 local roleNames={TANK="Tank",HEALER="Heiler",DAMAGER="Schaden"}
 local function paint(frame,r,g,b,a)
@@ -45,9 +46,9 @@ local function tooltip(widget,link)
     end)
     widget:SetScript("OnLeave",function() GameTooltip:Hide() end)
 end
-local function image(parent,x,y,w,h)
+local function image(parent,x,y,w,h,texture)
     local t=parent:CreateTexture(nil,"ARTWORK")
-    t:SetPoint("TOPLEFT",x,-y);t:SetSize(w,h);t:SetTexture(logo)
+    t:SetPoint("TOPLEFT",x,-y);t:SetSize(w,h);t:SetTexture(texture or logo)
     return t
 end
 local function dropdown(parent,x,y,w,onSelect)
@@ -96,7 +97,10 @@ function U.select(index)
     U.tab=index
     for i,page in ipairs(U.pages) do page:SetShown(i==index) end
     for i,b in ipairs(U.tabs) do b:SetBackdropBorderColor(unpack(i==index and gold or {.30,.29,.26})) end
-    for _,page in ipairs(U.pages) do if page.profession then page.profession.menu:Hide() end end
+    for _,page in ipairs(U.pages) do
+        if page.profession then page.profession.menu:Hide() end
+        if page.memberFilter then page.memberFilter.menu:Hide() end
+    end
     U.dirty=true;U.update()
 end
 
@@ -153,7 +157,17 @@ local function recipePage(page)
         page.page=math.min(math.max(1,math.ceil(#(page.filtered or {})/12)),page.page+1);U.dirty=true
     end)
     page.title=text(page,474,114,514,48,"Rezept auswählen",gold,18)
-    page.details=scrollText(page,474,174,496,285)
+    page.ownCard=panel(page,474,165,514,83)
+    page.ownName=text(page.ownCard,12,8,490,20,"",gold,14)
+    page.ownStatus=text(page.ownCard,12,31,490,20,"",white,14)
+    page.ownScan=text(page.ownCard,12,54,490,20,"",muted,12)
+    page.memberFilter=dropdown(page,474,261,218,function(value) page.memberFilterValue=value;page.memberPage=1;U.dirty=true end)
+    page.memberFilterValue="data"
+    page.memberFilter:setOptions({{label="Mit Rezeptdaten",value="data"},{label="Alle Mitglieder",value="all"},
+        {label="Kennt das Rezept",value="known"},{label="Rezept fehlt",value="missing"},
+        {label="Veraltete Daten",value="stale"},{label="Ohne Rezeptdaten",value="unknown"}})
+    page.memberSummary=text(page,704,261,282,42,"",muted,12)
+    page.details=scrollText(page,474,310,496,175)
     page.memberPage=1
     button(page,474,501,70,30,"<",function() page.memberPage=math.max(1,page.memberPage-1);U.dirty=true end)
     page.memberCount=text(page,557,510,330,24,"",muted,12)
@@ -236,9 +250,9 @@ function U.create()
     end)
     local pos=S.db.settings.position
     if pos then f:SetPoint(pos.point,UIParent,pos.relative,pos.x,pos.y) else f:SetPoint("CENTER") end
-    image(f,20,10,57,62)
-    text(f,94,17,520,34,"SALON ADDON",gold,24)
-    U.guildLabel=text(f,94,52,800,24,"",muted,12)
+    image(f,20,10,72,72,roseIcon)
+    text(f,108,17,520,34,"SALON ADDON",gold,24)
+    U.guildLabel=text(f,108,52,800,24,"",muted,12)
     button(f,1007,16,30,30,"X",function() f:Hide() end)
     U.tabs={}
     local widths={78,170,126,150,119,108,90,154};local x=20
@@ -254,6 +268,7 @@ function U.create()
         if U.editor then U.editor:Hide() end
         for _,page in ipairs(U.pages) do
             if page.profession then page.profession.menu:Hide();page.search:ClearFocus() end
+            if page.memberFilter then page.memberFilter.menu:Hide() end
             if page.workshop then page.search:ClearFocus();page.quantity:ClearFocus();page.note:ClearFocus() end
         end
         for _,field in ipairs({U.pages[5].titleInput,U.pages[5].dateInput,U.pages[5].noteInput}) do field:ClearFocus() end
@@ -265,9 +280,9 @@ end
 function U.minimap()
     if not Minimap or U.mapButton then return end
     local b=CreateFrame("Button","SalonAddonMinimapButton",Minimap,"BackdropTemplate")
-    U.mapButton=b;b:SetSize(34,34);b:SetPoint("TOPLEFT",Minimap,"TOPLEFT",-12,-2)
+    U.mapButton=b;b:SetSize(40,40);b:SetPoint("TOPLEFT",Minimap,"TOPLEFT",-12,-2)
     b:SetFrameStrata("MEDIUM");paint(b,.03,.05,.10)
-    image(b,3,2,28,30)
+    image(b,3,3,34,34,roseIcon)
     b:SetScript("OnClick",function() U.toggle() end)
     b:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("Salon Addon")
@@ -313,6 +328,7 @@ local function fillList(page)
     local recipe=chosen(page)
     if recipe then page.title:SetText(recipe.name) else
         page.title:SetText(#list==0 and "Noch keine passenden Rezepte" or "Rezept auswählen")
+        page.ownCard:Hide();page.memberFilter:Hide();page.memberSummary:SetText("")
         page.details:set("Öffne dein Berufsfenster zum Erfassen. Andere Gildencharaktere müssen ihre Berufe ebenfalls öffnen.\n\nRezeptgegenstand ins Suchfeld ziehen oder seinen Link einfügen und Enter drücken. Das Addon sucht nach dem Namen; den passenden Eintrag anschließend auswählen.")
         if page.memberCount then page.memberCount:SetText("") end
     end
@@ -320,26 +336,49 @@ local function fillList(page)
 end
 
 local function guildDetails(page,recipe)
-    local profiles=G.profiles();local names={}
-    for name in pairs(G.roster) do names[#names+1]=name end
-    if #names==0 then names[1]=S.me end
-    table.sort(names)
-    page.memberPage=math.min(page.memberPage,math.max(1,math.ceil(#names/8)))
-    local lines={recipe.professionName.." · Rezept-ID "..recipe.id,
-        "Fehlt = möglicher Bedarf. Ruf, Spezialisierung und weitere Lernvoraussetzungen bitte prüfen.",""}
-    for i=(page.memberPage-1)*8+1,math.min(#names,page.memberPage*8) do
-        local name=names[i];local profile=profiles[name]
-        local status,label=M.recipeStatus(recipe,profile,time())
-        local color=({known="ff63d78c",missing="fff08b83",stale="ffe7bd65",unknown="ff9caabd"})[status]
-        local p=profile and profile.professions[recipe.professionID]
-        local online=G.roster[name] and G.roster[name].online
-        lines[#lines+1]=name..(online and " · online" or " · offline")
-        lines[#lines+1]=colored(label,color)..(p and (" · "..p.rank.."/"..p.maximum) or "")
-        if p then lines[#lines+1]="Beruf erfasst: "..stamp(p.scannedAt) end
+    local profiles=G.profiles();local now=time()
+    local colors={known="ff63d78c",missing="fff08b83",stale="ffe7bd65",unknown="ff9caabd"}
+    local function describe(name)
+        local profile=profiles[name]
+        local status,label=M.recipeStatus(recipe,profile,now)
+        local profession=profile and profile.professions[recipe.professionID]
+        return {name=name,status=status,label=colored(label,colors[status])
+            ..(profession and (" · "..profession.rank.."/"..profession.maximum) or ""),
+            scannedAt=profession and profession.scannedAt,
+            online=G.roster[name] and G.roster[name].online==true}
+    end
+    local own=describe(S.me)
+    page.ownCard:Show();page.ownName:SetText("Du · "..S.me);page.ownStatus:SetText(own.label)
+    page.ownScan:SetText(own.scannedAt and ("Beruf erfasst: "..stamp(own.scannedAt)) or "Öffne dein Berufsfenster, um die Daten zu erfassen.")
+    local counts={known=0,missing=0,stale=0,unknown=0};local total=1;local rows={}
+    local filter=page.memberFilterValue or "data"
+    for name in pairs(G.roster) do
+        if name~=S.me then
+            total=total+1;local row=describe(name);counts[row.status]=counts[row.status]+1
+            if filter=="all" or filter==row.status or (filter=="data" and row.status~="unknown") then rows[#rows+1]=row end
+        end
+    end
+    local priority={missing=1,known=2,stale=3,unknown=4}
+    table.sort(rows,function(a,b)
+        if a.status~=b.status then return priority[a.status]<priority[b.status] end
+        if a.online~=b.online then return a.online==true end
+        return a.name<b.name
+    end)
+    local filters={data="Mit Rezeptdaten",all="Alle Mitglieder",known="Kennt das Rezept",missing="Rezept fehlt",stale="Veraltete Daten",unknown="Ohne Rezeptdaten"}
+    page.memberFilter:Show();page.memberFilter.label:SetText(filters[filter].."  v")
+    page.memberSummary:SetText(counts.known.." kennt · "..counts.missing.." fehlt\n"..counts.stale.." veraltet · "..counts.unknown.." ohne Daten")
+    local maxPage=math.max(1,math.ceil(#rows/4));page.memberPage=math.max(1,math.min(page.memberPage,maxPage))
+    local lines={}
+    for i=(page.memberPage-1)*4+1,math.min(#rows,page.memberPage*4) do
+        local row=rows[i]
+        lines[#lines+1]=row.name..(row.online and " · online" or " · offline")
+        lines[#lines+1]=row.label
+        if row.scannedAt then lines[#lines+1]="Erfasst: "..stamp(row.scannedAt) end
         lines[#lines+1]=""
     end
+    if #lines==0 then lines[1]="Keine weiteren Mitglieder mit passenden Rezeptdaten. Andere Charaktere müssen das Addon installiert und ihre Berufe geöffnet haben." end
     page.details:set(table.concat(lines,"\n"))
-    page.memberCount:SetText(#names.." Charaktere · "..page.memberPage.." / "..math.max(1,math.ceil(#names/8)))
+    page.memberCount:SetText(total.." Charaktere · "..#rows.." Treffer · "..page.memberPage.."/"..maxPage)
 end
 
 local function updateDungeons(page)

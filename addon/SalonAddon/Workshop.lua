@@ -40,6 +40,7 @@ function T.context(key)
     if not key then return end
     local own=S.character.guildData[key]
     own.workshop=own.workshop or {needs={},orders={},replies={},counter=0,revision=0}
+    own.workshop.tests=own.workshop.tests or {}
     local guild=S.db.guilds[key]
     guild.workshop=guild.workshop or {catalogs={},orders={}}
     T.requestAt=GetTime()+8+math.random()*10
@@ -152,17 +153,35 @@ function T.recipeOffers(query)
     local results={}
     local profiles=G.profiles();local now=time()
     local nameQuery=C.query(query) or query
+    -- Recipe items normally carry a type prefix that is absent from the
+    -- corresponding crafting-spell name, e.g. "Formel: ...".
+    local recipeTypes={formel=333,["pläne"]=164,schaltplan=202,bauplan=202}
+    local exactPrefix,rest=nameQuery:match("^%s*([^:]+):%s*(.*)$")
+    local professionFilter
+    if exactPrefix then
+        professionFilter=recipeTypes[exactPrefix:lower()]
+        if professionFilter or exactPrefix:lower()=="rezept" or exactPrefix:lower()=="muster" then nameQuery=rest end
+    else
+        professionFilter=recipeTypes[nameQuery:lower()]
+        if professionFilter then nameQuery="" end
+    end
     for _,r in ipairs(M.catalog(profiles)) do
-        if M.matches(r,nameQuery) then
+        if (not professionFilter or r.professionID==professionFilter) and M.matches(r,nameQuery) then
             local members={}
-            for name,p in pairs(profiles) do
-                if name~=S.me and M.recipeStatus(r,p,now)=="missing" then
-                    local profession=p.professions[r.professionID]
-                    members[#members+1]={name=name,rank=profession.rank,maximum=profession.maximum}
+            local counts={known=0,missing=0,stale=0,unknown=0}
+            for name in pairs(G.roster) do
+                if name~=S.me then
+                    local p=profiles[name];local state=M.recipeStatus(r,p,now);counts[state]=counts[state]+1
+                    if state=="missing" then
+                        local profession=p.professions[r.professionID]
+                        members[#members+1]={name=name,rank=profession.rank,maximum=profession.maximum}
+                    end
                 end
             end
             table.sort(members,function(a,b) return a.name<b.name end)
-            if #members>0 then r.members=members;results[#results+1]=r end
+            r.members=members;r.counts=counts
+            r.ownState,r.ownLabel=M.recipeStatus(r,profiles[S.me],now)
+            results[#results+1]=r
         end
     end
     return results
@@ -240,7 +259,24 @@ function T.order(id,crafter,amount)
     local orderID=M.eventID(S.me,time(),own.counter)
     own.orders[orderID]={crafter=crafter,recipeID=id,name=r.name,output=r.output,quantity=amount,crafts=quote.crafts,
         min=quote.min,max=quote.max,materials=quote.materials,state="OPEN"}
-    T.changed();return true,"Bestellung gespeichert. Warte auf die Annahme durch den Hersteller."
+    T.changed();return true,"Bestellung gespeichert. Warte auf die Annahme durch den Hersteller.",orderID
+end
+
+function T.testOrder(id,amount)
+    local own=T.own()
+    if not own then return false,"Ein Gildencharakter wird benötigt." end
+    local recipe=T.localCatalog()[id]
+    local quote=T.quote(recipe,amount)
+    if not quote or time()-recipe.scannedAt>M.STALE then
+        return false,"Öffne deinen passenden Beruf und erfasse das Rezept erneut."
+    end
+    if count(own.tests)>=20 then return false,"Bitte zuerst alte Testaufträge archivieren." end
+    own.counter=own.counter+1
+    local orderID="TEST:"..M.eventID(S.me,time(),own.counter)
+    own.tests[orderID]={crafter=S.me,recipeID=id,name=recipe.name,output=recipe.output,quantity=amount,crafts=quote.crafts,
+        min=quote.min,max=quote.max,materials=quote.materials,state="OPEN"}
+    S.refresh()
+    return true,"Lokaler Testauftrag erstellt. Du kannst beide Rollen ausprobieren.",orderID
 end
 
 function T.orders()
@@ -263,6 +299,9 @@ function T.orders()
         end
     end
     add(S.me,own.orders)
+    for id,order in pairs(own.tests or {}) do
+        rows[#rows+1]={id=id,requester=S.me,order=order,state=order.state,incoming=false,test=true}
+    end
     if cache then for name,p in pairs(cache.orders) do
         if name~=S.me and G.roster[name] and A.can("recipesWrite",name) then add(name,p.orders) end
     end end
@@ -276,8 +315,15 @@ function T.orders()
 end
 
 function T.actions(row)
-    if not row or not T.enabled() then return {} end
+    if not row then return {} end
     local state=row.state
+    if row.test then
+        local nextActions={OPEN={"ACCEPTED","DECLINED"},ACCEPTED={"MATERIALS_SENT","CANCELLED"},
+            MATERIALS_SENT={"MATERIALS_RECEIVED"},MATERIALS_RECEIVED={"CRAFTED"},CRAFTED={"SHIPPED"},
+            SHIPPED={"RECEIVED"},RECEIVED={"ARCHIVE"},DECLINED={"ARCHIVE"},CANCELLED={"ARCHIVE"}}
+        return nextActions[state] or {}
+    end
+    if not T.enabled() then return {} end
     if row.incoming then
         if state=="OPEN" then return {"ACCEPTED","DECLINED"} end
         if state=="MATERIALS_SENT" then return {"MATERIALS_RECEIVED"} end
@@ -298,6 +344,10 @@ function T.transition(id,state)
     local allowed=false;for _,action in ipairs(T.actions(row)) do if action==state then allowed=true end end
     if not allowed then return false,"Diese Änderung ist für den aktuellen Auftragsstand nicht möglich." end
     local own=T.own()
+    if row.test then
+        if state=="ARCHIVE" then own.tests[id]=nil else own.tests[id].state=state end
+        S.refresh();return true,"Testauftrag: Schritt bestätigt."
+    end
     if state=="ACCEPTED" then
         local r=T.localCatalog()[row.order.recipeID];local quote=T.quote(r,row.order.quantity)
         if not quote or time()-r.scannedAt>M.STALE or r.output~=row.order.output or quote.crafts~=row.order.crafts

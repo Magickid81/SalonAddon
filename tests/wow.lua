@@ -22,7 +22,7 @@ function methods:GetStringHeight() return #self:GetText()/60*15 end
 function methods:SetScript(name,fn) self.scripts[name]=fn end
 function methods:HookScript(name,fn) local old=self.scripts[name];self.scripts[name]=function(...) if old then old(...) end;fn(...) end end
 function methods:Show() local old=self.shown;self.shown=true;if not old and self.scripts.OnShow then self.scripts.OnShow(self) end end
-function methods:Hide() local old=self.shown;self.shown=false;if old and self.scripts.OnHide then self.scripts.OnHide(self) end end
+function methods:Hide() local old=self.shown;self.shown=false;if self.kind=="EditBox" then self.focus=false end;if old and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function methods:SetShown(v) if v then self:Show() else self:Hide() end end
 function methods:IsShown() return self.shown end
 function methods:SetScrollChild(child) self.scrollChild=child end

@@ -1,4 +1,4 @@
-Salon Addon 0.2.0 - Vorabversion für WoW Forever (16001)
+Salon Addon 0.2.1 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -16,7 +16,9 @@ angeben und bestellen. Rezepte anbieten: Charaktere mit fehlenden Rezepten
 finden. Materialbedarf: bestätigte Gesuche und mögliche Skill-Rezepte.
 Beruf skillen: geplante Herstellungen wählen und fehlendes Material melden.
 Aufträge: Annahme, Materialversand, Herstellung, Rückversand und Erhalt
-bestätigen. WoW-Post oder Handel erfolgt durch die Spieler. Alle Beteiligten
+bestätigen. WoW-Post oder Handel erfolgt durch die Spieler. Bei Auswahl des
+eigenen Charakters kann ein lokaler Testauftrag erstellt werden, der beide
+Rollen simuliert; er wird nicht an die Gilde gesendet. Alle Beteiligten
 benötigen Version 0.2.0 und zeitweise gemeinsame Onlinezeiten für den Abgleich.
 
 Installation/Updates für Mitglieder sind über CurseForge vorgesehen.

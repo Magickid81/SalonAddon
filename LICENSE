@@ -21,7 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Artwork exception: assets/guild-logo-original.png,
-addon/SalonAddon/Media/GuildLogo.tga and distribution/curseforge-icon.png
+addon/SalonAddon/Media/GuildLogo.tga, addon/SalonAddon/Media/RoseIcon.tga and distribution/curseforge-icon.png
 are user-provided guild artwork or technical format conversions thereof.
 They are excluded from the MIT grant above. Rights remain with their
 respective rights holder; no general redistribution license is asserted here.

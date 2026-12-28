@@ -104,6 +104,46 @@ check('UI shows workshop, orders and guild member states',`
  S.UI.select(4);S.UI.pages[4].selected=100;S.UI.dirty=true;S.UI.update()
  assert(S.UI.pages[4].memberCount:GetText():find('3 Charaktere',1,true))`,{full:true});
 
+check('Own recipe status stays pinned with a large roster and on every member-filter page',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
+ local G=S.Guild;for i=1,90 do G.roster['A Mitglied '..i]={rankIndex=4,online=false} end
+ S.UI.toggle();S.UI.select(4);local page=S.UI.pages[4];page.selected=100;S.UI.dirty=true;S.UI.update()
+ assert(page.ownCard:IsShown() and page.ownName:GetText():find(S.me,1,true))
+ assert(page.ownStatus:GetText():find('Kennt das Rezept',1,true))
+ assert(page.memberSummary:GetText():find('92 ohne Daten',1,true))
+ page.memberFilterValue='all';page.memberPage=8;S.UI.dirty=true;S.UI.update()
+ assert(page.memberPage==8 and page.ownCard:IsShown() and page.ownStatus:GetText():find('Kennt das Rezept',1,true))`,{full:true});
+
+check('Craft quantity and material note preserve keyboard focus across live recalculation',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan());S.UI.toggle();S.UI.select(2)
+ local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
+ page.quantity.focus=true;page.quantity:SetText('1');S.UI.update();assert(page.quantity.focus)
+ page.quantity:SetText('12');S.UI.update();assert(page.quantity.focus and page.quantity:GetText()=='12')
+ page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()
+ page.note.focus=true;page.note:SetText('R');S.UI.update();assert(page.note.focus)
+ page.note:SetText('Runenstoff');S.UI.update();assert(page.note.focus and page.note:GetText()=='Runenstoff')`,{full:true});
+
+check('Own manufacturer exposes a private test order and exercises both roles without wire records',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan());S.UI.toggle();S.UI.select(2)
+ local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
+ assert(page.action:IsShown() and page.action.label:GetText()=='Lokalen Testauftrag anlegen')
+ page.quantity:SetText('12');S.UI.update();page.action.scripts.OnClick(page.action)
+ local T=S.Workshop;local id=next(T.own().tests);assert(id and S.UI.tab==3 and S.UI.pages[3].selected==id)
+ assert(T.own().tests[id].quantity==12 and T.own().tests[id].materials[1].count==36)
+ for _,state in ipairs({'ACCEPTED','MATERIALS_SENT','MATERIALS_RECEIVED','CRAFTED','SHIPPED','RECEIVED'}) do assert(T.transition(id,state)) end
+ assert(T.own().tests[id].state=='RECEIVED' and next(T.own().orders)==nil)
+ assert(not T.encode('O',NOW):find(id,1,true));assert(T.transition(id,'ARCHIVE'));assert(next(T.own().tests)==nil)`,{full:true});
+
+check('Recipe offers remain searchable without other guild scans and show the own recipe status',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
+ local T=S.Workshop;local rows=T.recipeOffers('Testschwert')
+ assert(#rows==1 and #rows[1].members==0 and rows[1].ownState=='known' and rows[1].counts.unknown==2)
+ local missing=T.recipeOffers('Testhelm');assert(#missing==1 and missing[1].ownState=='missing')
+ assert(#T.recipeOffers('Pläne: Testschwert')==1)
+ assert(#T.recipeOffers('Formel')==0)
+ S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.mode='RECIPES';page.search:SetText('Testschwert');S.UI.update()
+ assert(page.list.rows[1]:IsShown());page.list.rows[1].scripts.OnClick(page.list.rows[1]);S.UI.update();assert(page.product:IsShown())`,{full:true});
+
 check('Workshop quotes requested item quantities, merges duplicate reagents, and exposes item tooltip',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  C_TradeSkillUI.GetRecipeSchematic=function(id) return {outputItemID=id+1000,quantityMin=2,quantityMax=3,

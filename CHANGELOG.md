@@ -1,3 +1,12 @@
+# 0.2.1 – Lokale Testkorrekturen
+
+- Eigener Rezeptstatus dauerhaft sichtbar, mit Filter für Mitglieder mit Rezeptdaten und getrennten Zustandszählern. Rezeptangebote sind auch ohne erfasste Empfänger auffindbar.
+- Mengen- und Notizfelder behalten den Tastaturfokus beim Neuberechnen der Materialliste.
+- Eigene Hersteller können einen lokalen, deutlich gekennzeichneten Testauftrag erstellen und beide Auftragsrollen durchspielen. Testaufträge bleiben auf dem eigenen Client; echte Bestellungen gehen an einen anderen Gildencharakter.
+- Bestellknopf und Erklärung bei fehlenden Materialdaten beziehungsweise ungültiger Menge.
+- Besser lesbares Logo: deckende Rosen-Textur für Fensterkopf und Minimap, korrigierte Alpha-Werte beim vollständigen Wappen.
+- CurseForge-Veröffentlichung ausschließlich manuell nach ausdrücklicher Nutzerfreigabe.
+
 # 0.2.0 – Handwerksbörse (Vorabversion)
 
 - Berufe & Material als Gilden-Handwerksbörse mit Herstellersuche, Rezeptvermittlung, Materialgesuchen und Skillplanung neu gestaltet.
