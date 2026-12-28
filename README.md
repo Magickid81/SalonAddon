@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.0 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.1 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -53,7 +53,7 @@ Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein klein
 
 ## Kalender und Berechtigungen
 
-Ein Termin liegt maximal 90 Tage in der Zukunft. Pro Charakter sind zwölf Termine vorgesehen. Termine bleiben bis 24 Stunden nach Beginn sichtbar. Der Editor bietet einen Datumskalender, eine Uhrzeitauswahl (Stunden, Fünfminutenschritte und einzelne Minuten) und verfügbare Forever-Dungeons und -Raids. Eigene Events sind Freitexttermine. Kalenderzellen zeigen bis zu drei Terminsymbole einschließlich der Gildenrose für Events. Eingabe und Anzeige verwenden die **lokale Zeit des jeweiligen PCs**; übertragen wird derselbe absolute Zeitpunkt.
+Ein Termin liegt maximal 90 Tage in der Zukunft. Pro Charakter sind zwölf Termine vorgesehen. Termine bleiben bis 24 Stunden nach Beginn sichtbar. Der Editor bietet einen Datumskalender, eine Uhrzeitauswahl (Stunden, Fünfminutenschritte und einzelne Minuten) und verfügbare Forever-Dungeons und -Raids. Eigene Events sind Freitexttermine. Kalenderzellen zeigen bis zu drei Terminsymbole einschließlich der Gildenrose für Events. Die Instanzliste verwendet den mitgelieferten Stand mit lokalen Symbolen ohne native LFG- oder Kartenabfrage, nachdem der Forever-Client beim ersten Kalenderwechsel abstürzte. Eingabe und Anzeige verwenden die **lokale Zeit des jeweiligen PCs**; übertragen wird derselbe absolute Zeitpunkt.
 
 Für Dungeons gelten die Instanzgröße plus zwei Reserveplätze, für Raids die Instanzgröße plus fünf Reserveplätze. Fünfer-Dungeons haben einen Tank-, einen Heiler- und drei Schadensplätze. Bei freien regulären Plätzen rückt passende Reserve nach. Anmeldungen werden nach erfasstem Anmeldezeitpunkt sortiert. Bei gleichzeitig eintreffenden Anmeldungen entscheidet der zusammengeführte Stand; überzählige Anmeldungen erhalten keine Zusage. Bestehende Anmeldungen bleiben beim Bearbeiten eines Termins gespeichert. Die neuen Kalenderdaten nutzen einen zusätzlichen kompakten, unsichtbaren Austausch, während ältere Addons weiterhin den bisherigen Kalenderstand empfangen können.
 
@@ -89,7 +89,7 @@ npm test
 npm run build
 ```
 
-46 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+47 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 
@@ -99,8 +99,6 @@ Die Spielabnahme der neuen Handwerksbörse umfasst echte Forever-Berufs-/Reagenz
 
 - [Forever-Instanzübersicht mit Gruppengrößen (Client-Build 71619)](https://wowforevertalents.com/dungeons/)
 - [WoW Forever dungeons and raids, aktuell zugängliche Instanzen](https://azerothguide.com/raids/)
-- [Lokalisierte Instanznamen über GetRealZoneText](https://wowaddons.gg/forever-api/ZoneScript)
-- [Native Dungeon-Icons](https://warcraft.wiki.gg/wiki/API_C_LFGInfo.GetDungeonInfo)
 
 - [Forever-Berufsschnittstelle](https://warcraft.wiki.gg/wiki/API_C_TradeSkillUI.GetBaseProfessionInfo)
 - [Rezeptdaten und Materialien](https://warcraft.wiki.gg/wiki/API_C_TradeSkillUI.GetRecipeSchematic)

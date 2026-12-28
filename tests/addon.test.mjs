@@ -455,6 +455,21 @@ check('Dungeon and raid events share the calendar, edits retain signups',`
  S.UI.openEventEditor(nil,S.Model.events(G.profiles(),NOW)[1]);assert(S.UI.deleteEventButton:IsShown())
  S.UI.openEventEditor({year=2027,month=1,day=15});assert(not S.UI.deleteEventButton:IsShown())
  assert(G.removeEvent(id));assert(not G.signup(id,'TANK'))`,{full:true});
+check('Opening the calendar and instance selector never invokes native LFG or map discovery',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ local nativeCalls=0
+ C_LFGInfo={GetLevelUpInstances=function()nativeCalls=nativeCalls+1;return {} end,GetDungeonInfo=function()nativeCalls=nativeCalls+1 end}
+ GetLFGDungeonInfo=function()nativeCalls=nativeCalls+1 end
+ GetRealZoneText=function()nativeCalls=nativeCalls+1;return 'Unexpected' end
+ S.UI.toggle();S.UI.select(6)
+ assert(nativeCalls==0,'Calendar invoked native LFG or map discovery')
+ S.UI.openEventEditor({year=2027,month=1,day=15})
+ local editor=S.UI.editor
+ editor.instanceButton.scripts.OnClick(editor.instanceButton)
+ assert(nativeCalls==0 and editor.instancePicker.rows[1].instance)
+ assert(#S.Client.instanceCatalog('DUNGEON')==28 and #S.Client.instanceCatalog('RAID')==3)
+ `,{full:true});
+
 check('Date and time selectors create an instance-specific event with calendar icons',`
  NOW=os.time({year=2027,month=1,day=15,hour=12,min=0,sec=0})
  function time(t) if t then return os.time(t) end;return NOW end

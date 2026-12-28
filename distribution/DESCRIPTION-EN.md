@@ -31,6 +31,6 @@ Calendar times use each computer's local time while sharing the same absolute ti
 
 ## Development status
 
-Local development version 0.6.0 passes 46 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
+Local development version 0.6.1 passes 47 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
 
 Source and issue reports: [GitHub](https://github.com/Magickid81/SalonAddon).

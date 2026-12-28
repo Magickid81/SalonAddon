@@ -327,36 +327,14 @@ local instanceCatalog
 function C.instanceCatalog(kind)
     if not instanceCatalog then
         instanceCatalog={DUNGEON={},RAID={}}
-        local nativeIcons={}
-        local api=C_LFGInfo
-        if api and type(api.GetLevelUpInstances)=="function" and type(GetLFGDungeonInfo)=="function" then
-            local seen={}
-            for category,entries in pairs(M.instances) do
-                local levels={}
-                for _,entry in ipairs(entries) do levels[entry[5]]=true end
-                for level in pairs(levels) do
-                    local ids=C.call(api.GetLevelUpInstances,level,category=="RAID")
-                    if type(ids)=="table" then
-                        for _,id in ipairs(ids) do
-                            if not seen[id] then
-                                seen[id]=true
-                                local fields={C.call(GetLFGDungeonInfo,id)}
-                                local mapID=fields[22]
-                                local info=C.call(api.GetDungeonInfo,id)
-                                if M.instance(category,mapID) and info and M.number(info.iconID,1,100000000) then nativeIcons[mapID]=info.iconID end
-                            end
-                        end
-                    end
-                end
-            end
-        end
+        -- Forever 1.60.1 crashed on first opening the calendar during the
+        -- native instance discovery. This static catalogue needs no queries
+        -- into the LFG or map subsystems, even when the editor opens.
         for category,entries in pairs(M.instances) do
             for _,entry in ipairs(entries) do
-                local localized=C.call(GetRealZoneText,entry[1])
-                local name=type(localized)=="string" and localized~="" and localized or entry[2]
-                local icon=nativeIcons[entry[1]] or "Interface\\Icons\\"..entry[6]
-                instanceCatalog[category][#instanceCatalog[category]+1]={id=entry[1],name=name,
-                    de=entry[2],en=entry[3],capacity=entry[4],level=entry[5],icon=icon}
+                instanceCatalog[category][#instanceCatalog[category]+1]={
+                    id=entry[1],name=entry[2],de=entry[2],en=entry[3],
+                    capacity=entry[4],level=entry[5],icon="Interface\\Icons\\"..entry[6]}
             end
             table.sort(instanceCatalog[category],function(a,b) if a.level==b.level then return a.name<b.name end;return a.level<b.level end)
         end

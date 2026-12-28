@@ -99,8 +99,8 @@ function M.eventID(owner, stamp, counter)
 end
 
 -- Forever's live Group Finder instance catalog, verified against build 71619.
--- Names are localized with GetRealZoneText by the UI. Icons are fallback
--- motifs for clients that do not return a native dungeon icon.
+-- German and English aliases with local game icon motifs. Calendar access
+-- deliberately requires no native instance discovery.
 M.instances={
     DUNGEON={
         {389,"Ragefireabgrund","Ragefire Chasm",5,13,"Spell_Fire_Fire"},

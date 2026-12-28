@@ -1,3 +1,8 @@
+# 0.6.1 – Kalender-Stabilität (lokale Testversion)
+
+- Beim Öffnen des Kalenders und der Instanzauswahl werden keine nativen LFG- oder Kartenabfragen mehr ausgeführt. Statische Forever-Instanzliste und lokale Symbole bleiben verfügbar.
+- Regressionstest verhindert erneute native Instanzabfragen im Kalender.
+
 # 0.6.0 – Kalender und Gesuche (lokale Testversion)
 
 - Einzelne eigene Materialgesuche und vollständige Skillpläne lassen sich ausdrücklich zurückziehen. Unabhängige Gesuche bleiben erhalten.
