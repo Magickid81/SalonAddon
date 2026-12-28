@@ -213,10 +213,10 @@ function U.updateWorkshop(page)
         page.hint:SetText("Dein eigener Skillplan: Rezept und Anzahl auswählen. Material anklicken, um den Bedarf der Gilde zu sehen.")
     else
         rows=T.materialNeeds(query);key=function(r)return r.itemID end
-        label=function(r)local n=0;for _ in pairs(r.people) do n=n+1 end;return r.name.."\n"..n.." Charaktere" end
+        label=function(r)local n=0;for _ in pairs(r.people) do n=n+1 end;return r.name.."\n"..n.." "..(n==1 and "Gesuch" or "Gesuche") end
         local exact=itemFromQuery(query)
         if #rows==0 and exact then rows[1]={itemID=exact,name=C.itemName(exact),people={}} end
-        page.hint:SetText("Material auswählen. Rechts siehst du, wer es ausdrücklich sucht oder zum Berufsskillen gebrauchen kann.")
+        page.hint:SetText("Nur veröffentlichte Materialgesuche. Eigenen Bedarf kannst du rechts melden.")
     end
     local categories=T.categoryIndex()
     local function paths(row)
@@ -236,9 +236,10 @@ function U.updateWorkshop(page)
     page.action:Hide();page.withdraw:Hide();page.activeCrafter=nil
     page.info.scroll:SetHeight(300);page.info.scroll:Show()
     if not item then
+        if mode=="MATERIALS" then page.materialSelection=nil end
         local empty="Keine passenden Daten. Öffnet eure Berufe und gleicht die Gildendaten ab."
-        if mode=="MATERIALS" then empty="Hier findest du den Materialbedarf der Gilde. Suche ein Material, z. B. Runenstoff."
-        elseif mode=="SKILL" then empty="Hier planst du deinen eigenen Beruf. Öffne dein Berufsfenster, während Salon geöffnet ist." end
+        if mode=="MATERIALS" then empty="Keine passenden Materialgesuche vorhanden. Suche einen Gegenstand, um eigenen Bedarf zu melden."
+        elseif mode=="SKILL" then empty="Keine geprüften Skill-Rezepte verfügbar. Öffne dein Berufsfenster, während Salon geöffnet ist." end
         if offers then
             if ownOffers then
                 empty="Keine passenden ungebundenen Rezeptgegenstände in deinen erfassten Taschen oder deiner persönlichen Bank. Beim Öffnen des Addons werden die Taschen geprüft. Bankbestand beim Bankbesuch erfassen."
@@ -295,15 +296,20 @@ function U.updateWorkshop(page)
         return
     elseif mode=="MATERIALS" then
         local people={};for _,p in pairs(item.people) do people[#people+1]=p end
-        table.sort(people,function(a,b) if (a.amount~=nil)~=(b.amount~=nil) then return a.amount~=nil end;return a.name<b.name end)
-        local lines={"Wer benötigt dieses Material?",""}
+        table.sort(people,function(a,b) return a.name<b.name end)
+        local lines={"Gemeldete Materialgesuche",""}
         for _,p in ipairs(people) do
             lines[#lines+1]=p.name..(p.name==S.me and " (Du)" or "").." · "..online(p.name)
-            if p.amount then lines[#lines+1]="|cff63d78cGesucht: "..p.amount.." Stück|r"..(p.note~="" and " · "..p.note or "") end
-            if #p.examples>0 then lines[#lines+1]="Möglicher Skillbedarf:";for _,example in ipairs(p.examples) do lines[#lines+1]=example end end
+            lines[#lines+1]="|cff63d78cGesucht: "..p.amount.." Stück|r"..(p.note~="" and " · "..p.note or "")
             lines[#lines+1]=""
         end
-        if #people==0 then lines[#lines+1]="Aktuell keine passenden Gesuche erfasst." end
+        if #people==0 then lines[#lines+1]="Niemand hat dieses Material angefragt." end
+        if page.materialSelection~=item.itemID then
+            page.materialSelection=item.itemID
+            local own=item.people[S.me]
+            page.quantity:SetText(own and tostring(own.amount) or "")
+            page.note:SetText(own and own.note or "")
+        end
         page.info.scroll:SetHeight(216);page.info:set(table.concat(lines,"\n"))
         page.quantity.hint:SetText("Gesuchte Menge (0 = löschen)");page.quantity:Show();page.quantity.hint:Show();page.note:Show();page.note.hint:Show();page.action:Show();page.action.label:SetText("Eigenen Materialbedarf melden")
         return

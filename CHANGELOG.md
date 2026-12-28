@@ -1,3 +1,8 @@
+# 0.5.1 – Tatsächlicher Materialbedarf
+
+- „Wer braucht Material?“ zeigt ausschließlich ausdrücklich veröffentlichte Materialgesuche. Erfasste Rezepte erstellen keine Bedarfsannahmen. Ein neues Gesuch hat ein leeres Mengenfeld.
+- Skill-Rezepte werden auf die native Schwierigkeit, Fertigkeitsobergrenze und veraltete ungeprüfte Daten überprüft.
+
 # 0.5.0 – Rezeptgegenstände und Gildenangebote (lokale Testversion)
 
 - Rezepte anbieten zeigt ungebundene Rezeptgegenstände aus Taschen und persönlicher Bank, mit Lernstatus bei eindeutiger Zuordnung. Veröffentlichen und Zurückziehen eigener Gildenangebote; Anbieteransicht für Mitglieder.

@@ -249,7 +249,8 @@ check('Profession tree expands and collapses native categories and searches leav
  page.search:SetText('Testschwert');S.UI.update()
  assert(tree.nodes[3].data.id==100 and tree.nodes[2].label=='Waffen')
  tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update();assert(page.action:IsShown())
- local r=S.character.professions[164].recipes[100];r.skillUp=true
+ local p=S.character.professions[164];p.rank=299;p.recipes[100].skillUp=true;p.recipes[100].skillVerified=true
+ assert(S.Workshop.setNeed(200,2,'Schmiedekunst: Testschwert (Skillen)'))
  page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()
  assert(tree.nodes[1].label=='Schmiedekunst' and tree.nodes[2].label=='Waffen' and tree.nodes[3].data.itemID==200)
  page.mode='SKILL';page.search:SetText('Testschwert');S.UI.update()
@@ -307,17 +308,40 @@ check('Workshop quotes requested item quantities, merges duplicate reagents, and
  assert(GameTooltip.link=='item:200')
  S.UI.select(3);assert(S.UI.tabs[3].label:GetText()=='Aufträge')`,{full:true});
 
-check('Material needs distinguish skill-up suggestions and confirmed shortages',`
+check('Material requests require an explicit publication, even for recipes that can raise skill',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  C_TradeSkillUI.GetBaseProfessionInfo=function()return {professionID=164,professionName='Schmiedekunst',skillLevel=299,maxSkillLevel=300} end
- C_TradeSkillUI.GetRecipeInfo=function(id)return {name='Skillrezept',learned=id==100,canSkillUp=true} end
+ C_TradeSkillUI.GetRecipeInfo=function(id)return {name='Skillrezept',learned=id==100,canSkillUp=true,relativeDifficulty=1,maxTrivialLevel=300} end
  ScanForTest();local T=S.Workshop
- local rows=T.materialNeeds('item:200');assert(#rows==1 and rows[1].people[S.me].amount==nil and #rows[1].people[S.me].examples==1)
+ T.cache().catalogs['Bert Rose']={entries={[100]={id=100,name='Skillrezept',professionID=164,professionName='Schmiedekunst',skillUp=true,scannedAt=NOW,reagents={{itemID=200,count=3}}}}}
+ assert(#T.materialNeeds('')==0 and #T.materialNeeds('item:200')==0)
  assert(not T.skillPlan(100,5)) -- unknown bank, no false claim of shortage
  S.character.lastBank=NOW;assert(T.skillPlan(100,5))
  assert(T.own().needs[200].amount==6) -- 15 needed, 9 personal inventory
- rows=T.materialNeeds('item:200');assert(rows[1].people[S.me].amount==6)
- assert(T.setNeed(200,20,'Runenstoff zum Skillen'));assert(T.setNeed(200,0,''));assert(T.own().needs[200]==nil)`,{full:true});
+ local rows=T.materialNeeds('item:200');assert(#rows==1 and rows[1].people[S.me].amount==6 and not rows[1].people['Bert Rose'])
+ T.cache().orders['Bert Rose']={orders={},replies={},needs={[200]={amount=4,note='Für meinen Beruf'}}}
+ rows=T.materialNeeds('item:200');assert(rows[1].people['Bert Rose'].amount==4)
+ assert(T.setNeed(200,20,'Runenstoff zum Skillen'));assert(T.setNeed(200,0,''));assert(T.own().needs[200]==nil)
+ rows=T.materialNeeds('item:200');assert(#rows==1 and not rows[1].people[S.me] and rows[1].people['Bert Rose'].amount==4)
+ T.cache().orders['Bert Rose'].needs={};assert(#T.materialNeeds('item:200')==0)
+ S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()
+ assert(page.selected==200 and page.quantity:GetText()=='')
+ `,{full:true});
+
+check('Grey, trivial-at-current-rank and old unverified skill recipes cannot create skill plans',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T=S.Workshop
+ C_TradeSkillUI.GetBaseProfessionInfo=function()return {professionID=164,professionName='Schmiedekunst',skillLevel=299,maxSkillLevel=300} end
+ C_TradeSkillUI.GetAllRecipeIDs=function()return {100,101,102} end
+ C_TradeSkillUI.GetRecipeInfo=function(id)
+    return {name='Rezept '..id,learned=true,canSkillUp=true,relativeDifficulty=id==100 and 3 or 1,maxTrivialLevel=id==101 and 299 or 300}
+ end
+ assert(ScanForTest())
+ local rows=T.skillRecipes('');assert(#rows==1 and rows[1].id==102)
+ assert(not T.skillPlan(100,1) and not T.skillPlan(101,1))
+ S.character.professions[164].recipes[102].skillVerified=nil
+ assert(#T.skillRecipes('')==0 and not T.skillPlan(102,1))
+ assert(#T.materialNeeds('')==0)
+ `,{full:true});
 
 check('Two isolated player stores exchange an order through the complete workflow',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T,G,W=S.Workshop,S.Guild,S.Wire;local key=G.key

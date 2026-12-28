@@ -72,7 +72,7 @@ function C.beginProfessionScan(profile,now)
         return nil,"Berufsdaten sind noch nicht verfügbar."
     end
     local profession={name=M.clean(info.professionName,100),rank=info.skillLevel,
-        maximum=info.maxSkillLevel,scannedAt=now,recipes={}}
+        maximum=info.maxSkillLevel,scannedAt=now,skillVerificationVersion=1,recipes={}}
     if profession.name=="" then return nil,"Berufsname fehlt noch." end
     return {profile=profile,pid=info.professionID,profession=profession,ids=ids,index=1,categories={}}
 end
@@ -104,7 +104,12 @@ function C.stepProfessionScan(job,maxRows)
                 entry.quantityMax=schematic.quantityMax
             end
             entry.reagents=reagents
-            entry.skillUp=recipe.canSkillUp==true and info.skillLevel<info.maxSkillLevel
+            local trivial=Enum and Enum.TradeskillRelativeDifficulty and Enum.TradeskillRelativeDifficulty.Trivial or 3
+            local limit=recipe.maxTrivialLevel
+            entry.skillVerified=true
+            entry.skillUp=recipe.canSkillUp==true and recipe.disabled~=true
+                and recipe.relativeDifficulty~=trivial and info.skillLevel<info.maxSkillLevel
+                and (type(limit)~="number" or limit<=0 or info.skillLevel<limit)
         end
         profession.recipes[id]=entry;job.index=i+1
         if deadline and debugprofilestop()>=deadline then break end

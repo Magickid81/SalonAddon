@@ -13,7 +13,7 @@ function S.windowOpened()
     if C.call(C_TradeSkillUI and C_TradeSkillUI.IsTradeSkillReady)==true then
         local info=C.call(C_TradeSkillUI.GetBaseProfessionInfo)
         local p=info and S.character.professions[info.professionID]
-        if S.pendingProfessionScan or not p or (p.scannedAt or 0)==0 then S.scanAt=GetTime()+.3 end
+        if S.pendingProfessionScan or not p or (p.scannedAt or 0)==0 or p.skillVerificationVersion~=1 then S.scanAt=GetTime()+.3 end
     end
     if S.bankOpen then C.scheduleBankRecipes() end
     S.refresh()

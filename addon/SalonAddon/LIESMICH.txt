@@ -1,4 +1,4 @@
-Salon Addon 0.5.0 - lokale Testversion für WoW Forever (16001)
+Salon Addon 0.5.1 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -16,8 +16,10 @@ Vorhandene Kategorien werden automatisch ergänzt, soweit der Client sie liefert
 Berufe & Material: Produkte suchen, Hersteller finden, gewünschte Stückzahl
 angeben und bestellen. Rezepte anbieten: ungebundene Gegenstände aus Tasche
 und persönlicher Bank, mögliche Empfänger finden und Angebote veröffentlichen
-oder zurückziehen. Wer braucht Material?: Gesuche und mögliche Skill-Rezepte.
-Meinen Beruf skillen: geplante Herstellungen wählen und fehlendes Material melden.
+oder zurückziehen. Wer braucht Material?: nur ausdrücklich gemeldete Gesuche.
+Meinen Beruf skillen: geprüfte Skill-Rezepte und geplante Herstellungen wählen.
+Ältere Skill-Daten durch einen neuen Berufsscan aktualisieren.
+Fehlende Materialien ausschließlich mit der Schaltfläche als Gesuch melden.
 Ein Material anklicken, um seinen Gildenbedarf zu sehen.
 Taschen beim Öffnen oder manuell abgleichen; Bank beim Bankbesuch.
 Berufs- und Kategorieabfragen laufen nur bei geöffnetem Salon-Fenster.

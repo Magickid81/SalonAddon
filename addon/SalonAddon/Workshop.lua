@@ -81,7 +81,7 @@ function T.localCatalog()
                 local min,max=r.quantityMin,r.quantityMax
                 if not number(min,1,10000) or not number(max,min,10000) then min,max=0,0 end
                 result[id]={id=id,professionID=professionID,professionName=p.name,name=r.name,output=r.output,
-                    min=min,max=max,skillUp=r.skillUp==true,reagents=r.reagents,scannedAt=p.scannedAt or 0}
+                    min=min,max=max,skillUp=r.skillUp==true and r.skillVerified==true and p.rank<p.maximum,reagents=r.reagents,scannedAt=p.scannedAt or 0}
             end
         end
     end
@@ -258,8 +258,9 @@ function T.skillPlan(id,crafts)
     if not T.enabled() or not number(crafts,1,10000) then return false,"Gildenaustausch, Schreibrecht und gültige Herstellungsanzahl werden benötigt." end
     local r=T.localCatalog()[id]
     if not r or not r.skillUp or not r.reagents or time()-r.scannedAt>M.STALE then return false,"Dieses Rezept ist aktuell nicht als Skill-Rezept erfasst." end
-    local own=T.own();local rows,_,unknown=M.materials(r.reagents,crafts,C.count)
+    local own=T.own();local rows,missing,unknown=M.materials(r.reagents,crafts,C.count)
     if unknown>0 then return false,"Für den fehlenden Bestand bitte zuerst deine persönliche Bank öffnen. Alternativ ein konkretes Materialgesuch anlegen." end
+    if missing==0 then return true,"Du hast bereits alle Materialien für diesen Skillplan." end
     local additions=0
     for _,row in ipairs(rows) do if row.short>0 and not own.needs[row.itemID] then additions=additions+1 end end
     if count(own.needs)+additions>50 then return false,"Zu viele Materialgesuche. Entferne zuerst nicht mehr benötigte Einträge." end
@@ -380,56 +381,49 @@ function T.withdrawRecipeOffer(id)
 end
 
 function T.materialNeeds(query)
-    local rows={};local now=time();local cache=T.cache()
-    local names={}
-    local function get(itemID)
-        local exact=query:match("item:(%d+)") or query:match("^%s*(%d+)%s*$")
-        if exact and tonumber(exact)~=itemID then return nil end
-        local name=names[itemID] or C.itemName(itemID);names[itemID]=name
-        if not exact and not name:lower():find(query:lower(),1,true) then return nil end
-        if not rows[itemID] then rows[itemID]={itemID=itemID,name=name,people={},uses={}} end
-        return rows[itemID]
-    end
-    local catalogs=T.catalogs()
-    for name,catalog in pairs(catalogs) do
-        for _,r in pairs(catalog) do
-            if r.skillUp and now-r.scannedAt<=M.STALE then
-                for _,reagent in ipairs(r.reagents or {}) do
-                    local row=get(reagent.itemID)
-                    if row then
-                        row.uses[r.id]={id=r.id,professionID=r.professionID,professionName=r.professionName}
-                        local p=row.people[name] or {name=name,examples={}};row.people[name]=p
-                        if #p.examples<3 then p.examples[#p.examples+1]=r.professionName..": "..r.name.." ("..reagent.count.." je Herstellung)" end
+    local rows,names,plans={},{},{};local cache=T.cache()
+    local exact=query:match("item:(%d+)") or query:match("^%s*(%d+)%s*$")
+    local needle=query:lower()
+    local catalogs
+    local function confirmed(name,needs)
+        for itemID,need in pairs(needs or {}) do
+            if number(need.amount,1,100000) and (not exact or tonumber(exact)==itemID) then
+                local row=rows[itemID]
+                local itemName=names[itemID] or C.itemName(itemID);names[itemID]=itemName
+                if exact or itemName:lower():find(needle,1,true) then
+                    if not row then
+                        row={itemID=itemID,name=itemName,people={},uses={}}
+                        rows[itemID]=row
+                    end
+                    row.people[name]={name=name,amount=need.amount,note=need.note or ""}
+                    -- A published skill plan may supply a category. Ordinary
+                    -- recipe knowledge never creates a request.
+                    if type(need.note)=="string" and need.note:match("%(Skillen%)$") then
+                        if not plans[name] then
+                            catalogs=catalogs or T.catalogs()
+                            local byNote={}
+                            for _,r in pairs(catalogs[name] or {}) do
+                                local note=M.clean(r.professionName..": "..r.name.." (Skillen)",120)
+                                byNote[note]=byNote[note] or {};byNote[note][#byNote[note]+1]=r
+                            end
+                            plans[name]=byNote
+                        end
+                        for _,r in ipairs(plans[name][need.note] or {}) do
+                            for _,reagent in ipairs(r.reagents or {}) do
+                                if reagent.itemID==itemID then
+                                    row.uses[r.id]={id=r.id,professionID=r.professionID,professionName=r.professionName}
+                                end
+                            end
+                        end
                     end
                 end
             end
         end
     end
-    local function confirmed(name,needs)
-        for itemID,need in pairs(needs or {}) do
-            local row=get(itemID)
-            if row then
-                local p=row.people[name] or {name=name,examples={}}; row.people[name]=p
-                p.amount=need.amount;p.note=need.note
-            end
-        end
-    end
     if T.own() then confirmed(S.me,T.own().needs) end
-    if cache then for name,profile in pairs(cache.orders) do
-        if G.roster[name] and name~=S.me and A.can("recipesWrite",name) then confirmed(name,profile.needs) end
-    end end
-    -- Explicit requests without skill-up data can still be browsed under
-    -- the known recipes that use that material.
-    local unassigned={}
-    for id,row in pairs(rows) do if not next(row.uses) then unassigned[id]=row end end
-    if next(unassigned) then
-        for _,catalog in pairs(catalogs) do
-            for _,r in pairs(catalog) do
-                for _,reagent in ipairs(r.reagents or {}) do
-                    local row=unassigned[reagent.itemID]
-                    if row then row.uses[r.id]={id=r.id,professionID=r.professionID,professionName=r.professionName} end
-                end
-            end
+    if cache then
+        for name,profile in pairs(cache.orders) do
+            if G.roster[name] and name~=S.me and A.can("recipesWrite",name) then confirmed(name,profile.needs) end
         end
     end
     local list={};for _,row in pairs(rows) do list[#list+1]=row end
