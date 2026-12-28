@@ -220,10 +220,10 @@ function M.events(profiles, now)
     return events
 end
 
-function M.inactive(roster,threshold)
+function M.inactive(roster,threshold,isOnline)
     local rows,unknown={},0
     for name,member in pairs(roster) do
-        if not member.online then
+        if not member.online and not (isOnline and isOnline(name)) then
             if member.offlineDays==nil then unknown=unknown+1
             elseif member.offlineDays>threshold then
                 rows[#rows+1]={name=name,rank=member.rankName,days=member.offlineDays,

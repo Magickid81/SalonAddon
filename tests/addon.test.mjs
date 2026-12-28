@@ -865,11 +865,12 @@ check('Visible sync status distinguishes empty, completed and partial member dat
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,T=S.Guild,S.Workshop
  local guild=S.db.guilds[G.key]
  guild.members['Bert Rose']={version='0.6.8',sentAt=NOW,receivedAt=NOW,professions={[164]={recipes={[100]={learned=true}}}}}
- T.cache().catalogs['Bert Rose']={sentAt=NOW,entries={[100]={}}}
+ T.cache().catalogs['Bert Rose']={sentAt=NOW-1800,entries={[100]={}}}
  G.roster['Cara Rose'].online=true
  G.transfers['Cara Rose']={started=CLOCK,lastProgress=CLOCK,got=2,count=5}
  local report=G.syncReport();assert(report.online==2 and report.onlineProfiles==1 and report.catalogs==1)
  assert(report.members[1].name=='Bert Rose' and report.members[1].recipes==1 and report.members[1].catalog==1)
+ assert(report.members[1].profileAt==NOW and report.members[1].catalogAt==NOW-1800)
  assert(report.members[2].name=='Cara Rose' and report.members[2].profileProgress=='2/5')
  S.UI.toggle();S.UI.select(8);local page=S.UI.pages[8]
  assert(page.syncSummary:GetText():find('2 andere Mitglieder online',1,true))
@@ -877,6 +878,56 @@ check('Visible sync status distinguishes empty, completed and partial member dat
  S.UI.frame:Hide();local before=page.lastSyncDetails
  CLOCK=CLOCK+2;G.transfers['Cara Rose'].got=3;S.frame.scripts.OnUpdate(nil,.25)
  assert(page.lastSyncDetails==before)
+ `,{full:true});
+check('Recent guild addon traffic identifies an online peer even when the roster is stale',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,T,W=S.Guild,S.Workshop,S.Wire
+ local sender='Cara Rose';assert(not G.roster[sender].online)
+ local rosterRequests=0;C_GuildInfo.GuildRoster=function()rosterRequests=rosterRequests+1 end
+ local p={professions={},events={},signups={}}
+ for _,chunk in ipairs(W.chunks(W.encode(p,G.key,sender,NOW),'live')) do G.message(G.prefix,chunk,'GUILD',sender) end
+ G.context() -- An outdated roster event must not erase the evidence of incoming traffic.
+ local report=G.syncReport();assert(report.online==2 and report.onlineProfiles==1,'receiving member reported offline')
+ assert(rosterRequests==1,'native roster refresh must be bounded')
+ assert(ScanForTest());S.UI.toggle();S.UI.select(4);local page=S.UI.pages[4]
+ local details;page.details.set=function(_,value) details=value end
+ page.selected=100;page.memberFilterValue='all';S.UI.dirty=true;S.UI.update()
+ assert(details and details:find('Cara Rose · online',1,true),'recipe details show an active member offline')
+ S.UI.frame:Hide()
+ G.message(T.catalogPrefix,'B:Catalogue:2:181','GUILD',sender)
+ CLOCK=CLOCK+40;G.repairAt=nil;assert(G.checkStalledTransfers(CLOCK),'stalled catalog is never repaired')
+ assert(SENT[#SENT][1]==T.catalogPrefix and SENT[#SENT][2]=='Q:'..sender)
+ CLOCK=CLOCK+200;assert(G.syncReport().online==1,'recent activity must expire')
+ GUILD=nil;G.context();assert(not G.key and G.syncReport().online==0)
+ `,{full:true});
+check('Large queued profile snapshots do not starve catalogs and categories',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G,T=S.Guild,S.Workshop
+ for i=1000,1300 do S.character.professions[164].recipes[i]={name='Rezept '..i,learned=true,output=i+3000,reagents={{itemID=200,count=3}},quantityMin=1,quantityMax=1,categoryPath={'Waffen'}} end
+ G.publish();local first=G.queue[1];assert(#G.queue>20)
+ G.calendarAt=nil;T.ordersAt=nil;T.offersAt=nil;T.requestAt=nil;T.catalogAt=CLOCK;T.categoryAt=CLOCK
+ G.sendAt=CLOCK
+ for i=1,12 do CLOCK=CLOCK+.2;G.tick(.2) end
+ local sent={};for _,packet in ipairs(SENT) do sent[packet[1]]=(sent[packet[1]] or 0)+1 end
+ assert(G.queue[1]==first and G.queueIndex>1,'profile was interrupted')
+ assert((sent[T.catalogPrefix] or 0)>1,'catalog starved behind profile')
+ assert((sent[T.categoryPrefix] or 0)>0,'category starved behind catalog')
+ assert(#SENT==12,'more than one packet per tick')
+ `,{full:true});
+check('Interrupted and older recipe snapshots never replace the last complete newer profile',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,W=S.Guild,S.Wire;local sender='Bert Rose'
+ local p={professions={[164]={name='Schmiedekunst',rank=200,maximum=300,scannedAt=NOW,recipes={}}},events={},signups={}}
+ for i=1,30 do p.professions[164].recipes[i]={name='Rezept '..i,learned=true} end
+ local function parts(stamp,token) return W.chunks(W.encode(p,G.key,sender,stamp),token) end
+ local function deliver(packets) for _,packet in ipairs(packets) do G.message(G.prefix,packet,'GUILD',sender) end end
+ local old=parts(NOW,'First');deliver(old);assert(G.profiles()[sender].professions[164].recipes[30])
+ p.professions[164].recipes[31]={name='Neu',learned=true};p.professions[164].scannedAt=NOW+10
+ CLOCK=CLOCK+10;NOW=NOW+10;local newer=parts(NOW,'Interrupted')
+ G.message(G.prefix,newer[1],'GUILD',sender);G.message(G.prefix,newer[2],'GUILD',sender)
+ assert(not G.profiles()[sender].professions[164].recipes[31])
+ -- A new login produces a complete fresh snapshot; the incomplete one is abandoned.
+ CLOCK=CLOCK+20;NOW=NOW+20;deliver(parts(NOW,'Rejoined'))
+ assert(G.profiles()[sender].professions[164].recipes[31])
+ CLOCK=CLOCK+10;deliver(old)
+ assert(G.profiles()[sender].professions[164].recipes[31],'obsolete snapshot overwrote newer data')
  `,{full:true});
 check('Leaving the guild discards pending messages and old members',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.Guild.publish();assert(#S.Guild.queue>0)

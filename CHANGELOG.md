@@ -1,3 +1,10 @@
+# 1.0.0 – Lokaler Abnahmestand
+
+- Aktiver Empfang von Gildendaten zählt vorübergehend als Online-Nachweis, falls die native Gildenliste den Online-Status noch nicht aktualisiert hat. Der native Gildenstatus wird bei Bedarf gedrosselt erneut angefragt.
+- Berufsprofile, Handwerkskataloge und Rezeptkategorien werden abwechselnd übertragen. Aufträge, Rezeptangebote und Kalender behalten ihren bevorzugten Versand. Die Paketfrequenz bleibt unverändert.
+- Unvollständige und ältere Berufsprofile überschreiben keine neueren vollständigen Stände. Empfangszeiten für Berufsprofile und Kataloge werden getrennt angezeigt.
+- 64 automatisierte Prüfungen bestanden; vollständiger Abgleich mit echten gespeicherten Rezeptdaten und wiederholten Anfragen in der Simulation geprüft. Der reale Zwei-Client-Abgleich von Version 0.7.0 ist bestätigt, die Abnahme des neuen Pakets steht aus.
+
 # 0.7.0 – Stabilisierung und Gildenabgleich (lokale Testversion)
 
 - Abgleichstatus je Mitglied in Einstellungen: Version, empfangene Berufe/Rezepte, Herstellungsdaten, Zeitpunkt und Fortschritt der laufenden Pakete.

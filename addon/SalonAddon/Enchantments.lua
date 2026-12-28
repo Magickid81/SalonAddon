@@ -108,7 +108,7 @@ function E.guildRecipes()
                 local actual=(catalogs[name] or {})[id]
                 local reagents=actual and (actual.scannedAt or 0)>=stamp and actual.reagents or entry.reagents
                 r.makers[name]={name=name,scannedAt=stamp,stale=now-stamp>M.STALE,reagents=reagents,
-                    online=G.roster[name] and G.roster[name].online==true}
+                    online=G.isOnline(name)}
             end
             local profession=p.professions and p.professions[333]
             if profession then

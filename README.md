@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.7.0 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 1.0.0 ist der lokale Abnahmestand für die geplante Veröffentlichung. Der Stand der Spielabnahme steht in [docs/ABNAHME-1.0.md](docs/ABNAHME-1.0.md). Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -71,7 +71,7 @@ Die Rangregeln steuern die normale Oberfläche und akzeptierte Änderungen. Sie 
 
 Vorgesehener Benutzerweg: **CurseForge**, dort ausdrücklich die Installation **WoW Forever** auswählen. Nach Freigabe des Projekts installieren Mitglieder Salon Addon einmal und aktualisieren es anschließend dort wie ihre anderen Addons. Kein eigenes Windows-Programm, kein Salon-Updater und keine geplante Hintergrundaufgabe sind erforderlich oder enthalten. Automatische Aktualisierung hängt von den CurseForge-Einstellungen ab und setzt eine laufende CurseForge-App voraus. Das Addon selbst lädt keine Programmdateien herunter.
 
-Das CurseForge-Projekt hat die ID **1911120** ([Vorschau](https://www.curseforge.com/wow/addons/salonaddon/preview)). Der erste Alpha-Upload war erfolgreich (Datei-ID **10667928**, [Workflow](https://github.com/Magickid81/SalonAddon/actions/runs/52213822262)). Die Moderationsfreigabe steht noch aus. Das Uploadverfahren und die Paketinformationen sind in `distribution/CURSEFORGE.md` dokumentiert. GitHub Actions prüft weiterhin den Paketbau. Ein Upload zu CurseForge erfolgt ausschließlich nach ausdrücklicher Freigabe des Nutzers über den manuellen Upload-Workflow. Fehler können über [GitHub Issues](https://github.com/Magickid81/SalonAddon/issues) gemeldet werden.
+Das [CurseForge-Projekt](https://www.curseforge.com/wow/addons/salonaddon) hat die ID **1911120**. Der erste Alpha-Upload war erfolgreich (Datei-ID **10667928**, [Workflow](https://github.com/Magickid81/SalonAddon/actions/runs/52213822262)). Die Projektleitung hat die Freigabe am 28.12.2026 bestätigt. Die Installation über die App ist noch zu prüfen. Das Uploadverfahren und die Paketinformationen sind in `distribution/CURSEFORGE.md` dokumentiert. GitHub Actions prüft weiterhin den Paketbau. Ein Upload zu CurseForge erfolgt ausschließlich nach ausdrücklicher Freigabe des Nutzers über den manuellen Upload-Workflow. Fehler können über [GitHub Issues](https://github.com/Magickid81/SalonAddon/issues) gemeldet werden.
 
 Für einen gezielten manuellen Vorabtest die ZIP-Datei aus `artifacts/` in `Interface/AddOns` entpacken. Es muss genau `Interface/AddOns/SalonAddon/SalonAddon.toc` entstehen. Nach Installation oder Update WoW neu starten. Vorhandene SavedVariables bleiben außerhalb des Addonordners erhalten. Installation und Testbetrieb im Spiel sind nicht durch die automatisierten Prüfungen nachgewiesen.
 
@@ -89,7 +89,7 @@ npm test
 npm run build
 ```
 
-61 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+64 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte und unterbrochene Übertragungen, faire Verteilung von Handwerksdaten, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 

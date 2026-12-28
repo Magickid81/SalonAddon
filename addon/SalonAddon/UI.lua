@@ -220,10 +220,11 @@ local function updateSettings(page)
     local lines={}
     for _,member in ipairs(report.members) do
         lines[#lines+1]=member.name..(member.online and " · online" or " · offline")..(member.version and (" · v"..member.version) or "")
-        if member.professions~=nil then lines[#lines+1]=member.professions.." Berufe · "..member.recipes.." Rezepte erfasst"
+        if member.professions~=nil then lines[#lines+1]=member.professions.." Berufe · "..member.recipes.." Rezepte"
+            ..(member.profileAt and member.profileAt>0 and " · "..stamp(member.profileAt) or "")
         else lines[#lines+1]="Noch keine Berufsdaten empfangen" end
         lines[#lines+1]=(member.catalog~=nil and member.catalog.." Herstellereinträge" or "Kein Handwerkskatalog")
-            ..(member.last>0 and " · "..stamp(member.last) or "")
+            ..(member.catalogAt and member.catalogAt>0 and " · "..stamp(member.catalogAt) or "")
         if member.profileProgress then lines[#lines+1]="Berufsprofil: "..member.profileProgress.." Pakete empfangen" end
         if member.catalogProgress then lines[#lines+1]="Handwerk: "..member.catalogProgress.." Pakete empfangen" end
         if member.stalled then lines[#lines+1]="Übertragung stockt. Bei Bedarf erneut abgleichen." end
@@ -346,7 +347,7 @@ local function guildDetails(page,recipe)
         return {name=name,status=status,label=colored(label,colors[status])
             ..(profession and (" · "..profession.rank.."/"..profession.maximum) or ""),
             scannedAt=profession and profession.scannedAt,
-            online=G.roster[name] and G.roster[name].online==true}
+            online=G.isOnline(name)}
     end
     local own=describe(S.me)
     page.ownCard:Show();page.ownName:SetText("Du · "..S.me);page.ownStatus:SetText(own.label)
@@ -845,7 +846,7 @@ function U.updateAdmin(page)
     page.inactive:SetShown(page.mode=="inactive");page.permissions:SetShown(page.mode=="permissions")
     if page.mode=="inactive" then
         local days=math.max(1,math.min(9999,tonumber(page.days:GetText()) or 30))
-        local rows,unknown=M.inactive(G.roster,days)
+        local rows,unknown=M.inactive(G.roster,days,G.isOnline)
         page.page=math.min(page.page,math.max(1,math.ceil(#rows/8)))
         local lines={}
         for i=(page.page-1)*8+1,math.min(#rows,page.page*8) do

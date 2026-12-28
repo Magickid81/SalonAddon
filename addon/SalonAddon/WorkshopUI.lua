@@ -103,7 +103,7 @@ local function selected(rows,id,key)
     for _,row in ipairs(rows) do if key(row)==id then return row end end
 end
 local function status(ok,msg) S.status(msg);U.dirty=true end
-local function online(name) return G.roster[name] and G.roster[name].online and "online" or "offline" end
+local function online(name) return G.isOnline(name) and "online" or "offline" end
 local function itemFromQuery(query)
     local exact=tonumber(query:match("item:(%d+)") or query:match("^%s*(%d+)%s*$"))
     if exact then return exact end

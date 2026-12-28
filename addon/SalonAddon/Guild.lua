@@ -1,6 +1,6 @@
 local _, S = ...
 local M,C,W = S.Model,S.Client,S.Wire
-local G={prefix="SALON1",calendarPrefix="SALONCAL",roster={},transfers={},calendarTransfers={},queue={},queueIndex=1,calendarQueue={},calendarIndex=1,counter=0,requestTimes={}}
+local G={prefix="SALON1",calendarPrefix="SALONCAL",roster={},activity={},transfers={},calendarTransfers={},queue={},queueIndex=1,calendarQueue={},calendarIndex=1,counter=0,requestTimes={}}
 S.Guild=G
 
 function G.context()
@@ -9,9 +9,9 @@ function G.context()
     G.guildName=guild
     local key=guild and ((C.call(GetCurrentRegion) or "EU") .. "@" .. guild)
     if key~=G.key then
-        G.key=key;G.queue={};G.queueIndex=1;G.transfers={};G.roster={};G.requestTimes={}
+        G.key=key;G.queue={};G.queueIndex=1;G.transfers={};G.roster={};G.activity={};G.requestTimes={}
         G.sendAt=nil;G.calendarAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={}
-        G.retryAt=nil;G.sendFailures=0;G.repairRequests={};G.repairAt=nil;G.lastRequest=nil
+        G.retryAt=nil;G.sendFailures=0;G.repairRequests={};G.repairAt=nil;G.lastRequest=nil;G.rosterRequestAt=nil;G.bulkWorkshopNext=nil
         if key then
             S.db.guilds[key]=S.db.guilds[key] or {members={}}
             S.character.guildData[key]=S.character.guildData[key] or {events={},signups={}}
@@ -34,7 +34,7 @@ function G.context()
             local years,months,days,hours=C.call(GetGuildRosterLastOnline,i)
             local age=type(years)=="number" and type(months)=="number" and type(days)=="number" and type(hours)=="number"
                 and (years*365+months*30.5+days+hours/24) or nil
-            G.roster[name]={online=online==true,level=level,rankName=rankName,rankIndex=rankIndex,
+            G.roster[name]={online=online==true or online==1,level=level,rankName=rankName,rankIndex=rankIndex,
                 offlineDays=age,lastOnline=age and string.format("%d J · %d M · %d T · %d Std",years,months,days,hours) or nil}
         end
     end
@@ -43,6 +43,32 @@ function G.context()
         G.roster[S.me]={online=true,rankName=rankName,rankIndex=rankIndex}
     end
     if showOffline==false then C.call(SetGuildRosterShowOffline,false) end
+    for name in pairs(G.activity) do if not G.roster[name] then G.activity[name]=nil end end
+end
+
+-- Forever's cached guild roster can say offline while the member is sending
+-- guild addon packets. Keep brief, session-only evidence of that activity.
+function G.requestRoster(now)
+    now=now or GetTime()
+    if not G.rosterRequestAt or now-G.rosterRequestAt>=30 then
+        G.rosterRequestAt=now;C.call(C_GuildInfo and C_GuildInfo.GuildRoster)
+    end
+end
+
+function G.noteActivity(name)
+    local now=GetTime()
+    if not G.isOnline(name,now) then
+        if S.UI then S.UI.dirty=true end
+        G.requestRoster(now)
+    end
+    G.activity[name]=now
+end
+
+function G.isOnline(name,now)
+    local member=G.roster[name]
+    if not member then return false end
+    local activity=G.activity[name]
+    return member.online==true or (activity~=nil and (now or GetTime())-activity<90)
 end
 
 function G.own()
@@ -91,20 +117,22 @@ function G.syncReport()
         if name~=S.me then
             local profile=guild.members[name];local catalog=catalogs[name]
             local incoming=G.transfers[name];local crafting=pendingCatalogs[name]
-            if member.online then report.online=report.online+1 end
+            local online=G.isOnline(name,now)
+            if online then report.online=report.online+1 end
             if profile then
                 report.profiles=report.profiles+1
-                if member.online then report.onlineProfiles=report.onlineProfiles+1 end
+                if online then report.onlineProfiles=report.onlineProfiles+1 end
                 if profile.recipeCount==nil then
                     profile.recipeCount=0
                     for _,profession in pairs(profile.professions or {}) do profile.recipeCount=profile.recipeCount+count(profession.recipes) end
                 end
             end
             if catalog then report.catalogs=report.catalogs+1;catalog.entryCount=catalog.entryCount or count(catalog.entries) end
-            if member.online or profile or catalog or incoming or crafting then
-                report.members[#report.members+1]={name=name,online=member.online,version=profile and profile.version,
+            if online or profile or catalog or incoming or crafting then
+                report.members[#report.members+1]={name=name,online=online,version=profile and profile.version,
                     professions=profile and count(profile.professions),recipes=profile and profile.recipeCount,
-                    catalog=catalog and catalog.entryCount,last=math.max(profile and (profile.receivedAt or profile.sentAt) or 0,catalog and catalog.sentAt or 0),
+                    catalog=catalog and catalog.entryCount,profileAt=profile and (profile.receivedAt or profile.sentAt),
+                    catalogAt=catalog and (catalog.receivedAt or catalog.sentAt),
                     profileProgress=progress(incoming),catalogProgress=progress(crafting),
                     stalled=(incoming and now-(incoming.lastProgress or incoming.started)>=30) or (crafting and now-(crafting.lastProgress or crafting.started)>=30)}
             end
@@ -129,7 +157,7 @@ function G.scheduleCalendar(delay)
     -- peer is still on an older (or unknown) version.
     local legacy=not G.calendarRegistered
     for name,member in pairs(G.roster) do
-        if name~=S.me and member.online then
+        if name~=S.me and G.isOnline(name) then
             local profile=S.db.guilds[G.key].members[name]
             if not profile or not profile.version or M.newer("0.6.0",profile.version) then legacy=true;break end
         end
@@ -189,6 +217,7 @@ function G.request()
     local now=GetTime()
     if G.lastRequest and now-G.lastRequest<60 then S.status("Neue Gildenabfrage ist nach 60 Sekunden möglich.");return end
     G.lastRequest=now
+    G.requestRoster(now)
     -- The addon channel is invisible. Never use SendChatMessage or chat output.
     C.call(C_ChatInfo.SendAddonMessage,G.prefix,"Q","GUILD")
     if G.calendarRegistered then C.call(C_ChatInfo.SendAddonMessage,G.calendarPrefix,"Q","GUILD") end
@@ -217,8 +246,7 @@ function G.checkStalledTransfers(now)
     G.repairRequests=G.repairRequests or {}
     for prefix,transfers in pairs(streams) do
         for sender,transfer in pairs(transfers) do
-            local member=G.roster[sender]
-            if member and member.online and now-(transfer.lastProgress or transfer.started)>=30 then
+            if G.isOnline(sender,now) and now-(transfer.lastProgress or transfer.started)>=30 then
                 local requests=G.repairRequests[prefix] or {};G.repairRequests[prefix]=requests
                 local record=requests[sender] or {attempts=0,at=0}
                 if record.attempts<2 and (record.attempts==0 or now-record.at>=60) then
@@ -239,6 +267,7 @@ function G.message(prefix,message,channel,sender)
         or type(message)~="string" or #message>240 then return end
     sender=M.character(sender,S.realm)
     if sender==S.me or not G.roster[sender] then return end
+    G.noteActivity(sender)
     local now=GetTime();local query=G.queryKind(message)
     if query==false then return end
     if prefix==G.calendarPrefix then
@@ -287,7 +316,10 @@ function G.message(prefix,message,channel,sender)
             profile.policy=nil
             if not S.Access.can("recipesWrite",sender) then profile.professions={};profile.recipeCount=0 end
             if not S.Access.can("calendarWrite",sender) then profile.events={};profile.signups={} end
-            S.db.guilds[G.key].members[sender]=profile;G.clearRecovery(prefix,sender)
+            local members=S.db.guilds[G.key].members
+            local previous=members[sender]
+            if previous and previous.sentAt and previous.sentAt>profile.sentAt then return end
+            members[sender]=profile;G.clearRecovery(prefix,sender)
             S.Workshop.scheduleCategoryLookup()
             if S.checkLoginReminders then S.checkLoginReminders() end
             if profile.version and M.newer(profile.version,S.version) then
@@ -340,7 +372,11 @@ function G.tick(elapsed)
         if S.Workshop then S.Workshop.tick(false) end
         return
     end
+    if G.bulkWorkshopNext and S.Workshop and S.Workshop.tick(false) then
+        G.bulkWorkshopNext=false;return
+    end
     if G.sendPacket(G.prefix,message) then
+        G.bulkWorkshopNext=true
         G.queueIndex=G.queueIndex+1
         if G.queueIndex>#G.queue then G.queue={};G.queueIndex=1;S.refresh() end
     end
@@ -433,7 +469,7 @@ function G.inviteEvent(id)
             local raidIndex=C.call(UnitInRaid,name)
             if C.call(UnitInParty,name)==true or raidIndex==true or type(raidIndex)=="number" and raidIndex>0 then
                 already=already+1
-            elseif not member or not member.online then offline=offline+1
+            elseif not member or not G.isOnline(name) then offline=offline+1
             elseif requested>=free or C.call(party.CanInvite)==false then blocked=blocked+1
             else
                 -- InviteUnit is a player-requested native action. WoW handles

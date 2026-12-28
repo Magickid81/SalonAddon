@@ -37,7 +37,7 @@ end
 
 function T.context(key)
     T.invalidateCrafts()
-    T.queues={};T.transfers={};T.catalogAt=nil;T.ordersAt=nil;T.categoryAt=nil;T.offersAt=nil;T.requestAt=nil;T.requestTimes={};T.lastRequest=nil;T.repeatAt=nil
+    T.queues={};T.transfers={};T.catalogAt=nil;T.ordersAt=nil;T.categoryAt=nil;T.offersAt=nil;T.requestAt=nil;T.requestTimes={};T.lastRequest=nil;T.repeatAt=nil;T.bulkCategoryNext=nil
     T.categoryLookup=nil;T.categoryLookupAt=nil;T.categoryAttempts={}
     T.scheduleCategoryLookup()
     if not key then return end
@@ -242,8 +242,8 @@ local function craftIndex()
         local aliases={};for name in pairs(group.searchNames) do aliases[name:lower()]=true end
         group.searchNames=aliases
         table.sort(group.crafters,function(a,b)
-            local onlineA=G.roster[a.name] and G.roster[a.name].online==true
-            local onlineB=G.roster[b.name] and G.roster[b.name].online==true
+            local onlineA=G.isOnline(a.name)
+            local onlineB=G.isOnline(b.name)
             if onlineA~=onlineB then return onlineA end
             return a.name<b.name
         end)
@@ -817,6 +817,7 @@ function T.message(prefix,message,channel,sender)
     local cache=T.cache();sender=M.character(sender,S.realm)
     if not cache or not S.db.settings.share or channel~="GUILD" or not sender or sender==S.me or not G.roster[sender]
         or type(message)~="string" or #message>240 then return true end
+    G.noteActivity(sender)
     local kind=prefix==T.catalogPrefix and "C" or prefix==T.categoryPrefix and "K" or prefix==T.offerPrefix and "F" or "O"
     local query=G.queryKind(message)
     if query==false then return true end
@@ -836,7 +837,7 @@ function T.message(prefix,message,channel,sender)
         local profile=T.decode(payload,sender,kind,time());local collection=kind=="C" and cache.catalogs or kind=="K" and cache.categories or kind=="F" and cache.offers or cache.orders
         local before=collection[sender]
         if profile and (not before or profile.sentAt>=before.sentAt and (kind=="C" or kind=="K" or profile.revision>=before.revision)) then
-            collection[sender]=profile;G.clearRecovery(prefix,sender)
+            profile.receivedAt=time();collection[sender]=profile;G.clearRecovery(prefix,sender)
             if kind=="C" then T.invalidateCrafts();T.scheduleCategoryLookup() elseif kind=="K" then T.invalidateCategories(false) end
             if kind=="O" and S.UI and S.UI.workshopNotify then
                 for id,order in pairs(profile.orders) do
@@ -884,8 +885,13 @@ function T.tick(ordersOnly)
     if ordersOnly and (not T.registered[prefix] or not T.queues[prefix] and (not T[field] or now<T[field])) then
         prefix=T.offerPrefix;field="offersAt"
     end
-    if not ordersOnly and (not T.registered[prefix] or not T.queues[prefix] and not T[field]) then
-        prefix=T.categoryPrefix;field="categoryAt"
+    if not ordersOnly then
+        local function ready(stream,scheduled)
+            return T.registered[stream] and (T.queues[stream] or T[scheduled] and now>=T[scheduled])
+        end
+        if not ready(prefix,field) or T.bulkCategoryNext and ready(T.categoryPrefix,"categoryAt") then
+            prefix=T.categoryPrefix;field="categoryAt"
+        end
     end
     if not T.registered[prefix] then return false end
     local q=T.queues[prefix]
@@ -899,6 +905,7 @@ function T.tick(ordersOnly)
     end
     if not q or not q.messages then return false end
     if G.sendPacket(prefix,q.messages[q.index]) then
+        if not ordersOnly then T.bulkCategoryNext=prefix==T.catalogPrefix end
         q.index=q.index+1
         if q.index>#q.messages then T.queues[prefix]=nil;S.refresh() end
     end
