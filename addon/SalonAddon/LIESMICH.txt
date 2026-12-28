@@ -1,4 +1,4 @@
-Salon Addon 0.3.0 - lokale Testversion für WoW Forever (16001)
+Salon Addon 0.4.0 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -6,11 +6,13 @@ Gildenmitglieder müssen das Addon ebenfalls benutzen. Gildendaten bei Bedarf
 im Reiter Gildenrezepte abfragen. Alle Meldungen stehen im Addonfenster.
 
 Registerkarten: Start, Berufe & Material, Aufträge, Gildenrezepte,
-Verzauberungen, Dungeons, Kalender, Admin und Einstellungen. Keine Gildenbank.
+Verzauberungen, Kalender, Admin und Einstellungen. Keine Gildenbank.
 Projektadmins unabhängig vom Rang: Magickid Eisenbart und Magickid Waldhain.
 Unbekannte Rezepte bedeuten möglichen Bedarf, keine Garantie der Lernbarkeit.
 Bankmengen erst nach Bankbesuch; alte oder fehlende Daten werden gekennzeichnet.
 
+Berufe & Material und Gildenrezepte: Beruf und Kategorien aufklappen.
+Berufe einmal neu öffnen, um die Originalkategorien zu erfassen.
 Berufe & Material: Produkte suchen, Hersteller finden, gewünschte Stückzahl
 angeben und bestellen. Rezepte anbieten: Charaktere mit fehlenden Rezepten
 finden. Materialbedarf: bestätigte Gesuche und mögliche Skill-Rezepte.

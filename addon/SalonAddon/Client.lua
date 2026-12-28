@@ -22,6 +22,24 @@ function C.identity()
     return M.character(name),realm
 end
 
+-- Follow the native category ancestry while the owner's profession is open.
+local function recipeCategory(api,id,cache)
+    if not M.number(id,1,10000000) then return nil end
+    if cache[id]~=nil then return cache[id] or nil end
+    local path,seen={},{}
+    local current=id
+    while M.number(current,1,10000000) and not seen[current] and #path<6 do
+        seen[current]=true
+        local info=C.call(api.GetCategoryInfo,current)
+        if type(info)~="table" or type(info.name)~="string" then break end
+        local name=M.clean(info.name,100)
+        if name~="" then table.insert(path,1,name) end
+        current=info.parentCategoryID
+    end
+    cache[id]=#path>0 and path or false
+    return cache[id] or nil
+end
+
 function C.scan(profile, now)
     local api = C_TradeSkillUI
     if not api or C.call(api.IsTradeSkillReady) ~= true
@@ -39,6 +57,7 @@ function C.scan(profile, now)
     local profession = {name=M.clean(info.professionName,100),rank=info.skillLevel,
         maximum=info.maxSkillLevel,scannedAt=now,recipes={}}
     if profession.name == "" then return false, "Berufsname fehlt noch." end
+    local categories={}
     for _, id in ipairs(ids) do
         local recipe = C.call(api.GetRecipeInfo, id)
         if not M.number(id,1,10000000) or type(recipe) ~= "table"
@@ -46,7 +65,7 @@ function C.scan(profile, now)
             return false, "Rezeptdaten werden geladen; bisherigen Stand behalten."
         end
         local link = C.call(api.GetRecipeItemLink, id)
-        local entry={learned=recipe.learned,name=M.clean(recipe.name,160),
+        local entry={learned=recipe.learned,name=M.clean(recipe.name,160),category=recipeCategory(api,recipe.categoryID,categories),
             output=type(link)=="string" and tonumber(link:match("item:(%d+)")) or nil}
         if recipe.learned then
             local reagents,_,schematic=C.reagents(id)

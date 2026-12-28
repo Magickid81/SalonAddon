@@ -23,8 +23,8 @@ function A.can(permission,name)
 end
 
 function A.canReadTab(index)
-    if index==2 or index==3 or index==4 or index==9 then return A.can("recipesRead") end
-    if index==5 or index==6 then return A.can("calendarRead") end
+    if index==2 or index==3 or index==4 or index==5 then return A.can("recipesRead") end
+    if index==6 then return A.can("calendarRead") end
     if index==7 then return A.can("adminRead") end
     return true
 end

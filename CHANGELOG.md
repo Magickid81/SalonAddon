@@ -1,3 +1,9 @@
+# 0.4.0 – Berufsbäume (lokale Testversion)
+
+- Berufe & Material und Gildenrezepte nach Beruf und nativen, aufklappbaren WoW-Berufskategorien strukturiert; Suche öffnet passende Zweige.
+- Materialbedarf anhand bekannter Rezeptverwendungen kategorisiert; separate Kategorie für unzugeordnete Gesuche.
+- Separaten Dungeon-Reiter entfernt. Dungeon-, Raid- und Eventtermine im gemeinsamen Kalender.
+
 # 0.3.0 – Verzauberungen (lokale Testversion)
 
 - Neuer Reiter mit eigener getragener Ausrüstung, nativen Itemtooltips und aktuellem Verzauberungsstand.

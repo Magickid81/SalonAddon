@@ -119,10 +119,9 @@ function U.workshopPage(page)
     button(page,836,5,162,34,"Beruf erfassen",function() S.scan() end)
     page.search=searchBox(page,12,70,410,"Gegenstand / Rezept suchen oder Link hineinziehen")
     page.hint=text(page,445,60,550,48,"",muted,12)
-    page.list=list(page,8,113,420,365,9,function(row)
+    page.list=U.createRecipeTree(page,8,113,420,365,9,function(row)
         page.selected=row.id or row.itemID;page.crafterIndex=1;U.dirty=true
     end)
-    page.listLabel=pager(page,8,492,420,"listPage")
     page.product=CreateFrame("Frame",nil,page);page.product:SetPoint("TOPLEFT",445,-112);page.product:SetSize(550,55)
     U.itemIcon(page.product,0,0,44)
     page.product.title=text(page.product,56,0,493,52,"",gold,17)
@@ -166,11 +165,11 @@ function U.updateWorkshop(page)
     if mode=="CRAFT" then
         rows=T.findCrafts(query);key=function(r)return r.id end
         label=function(r)return r.name.."\n"..#r.crafters.." Hersteller · "..r.professionName end
-        page.hint:SetText("Produkt auswählen, Hersteller wählen und gewünschte Stückzahl angeben. Die Materialliste stammt aus seinem erfassten Beruf.")
+        page.hint:SetText("Beruf und Kategorie öffnen, Produkt und Hersteller wählen und gewünschte Stückzahl angeben. Die Materialliste stammt aus seinem erfassten Beruf.")
     elseif mode=="RECIPES" then
         rows=T.recipeOffers(query);key=function(r)return r.id end
         label=function(r)return r.name.."\n"..#r.members.." mögliche Empfänger · "..r.ownLabel end
-        page.hint:SetText("Eine Rezeptrolle hineinziehen oder nach dem Rezeptnamen suchen. Angezeigt werden Charaktere, denen das Rezept laut Berufsdaten fehlt.")
+        page.hint:SetText("Beruf und Kategorie öffnen oder eine Rezeptrolle ins Suchfeld ziehen. Angezeigt werden Charaktere, denen das Rezept laut Berufsdaten fehlt.")
     elseif mode=="SKILL" then
         rows=T.skillRecipes(query);key=function(r)return r.id end
         label=function(r)return r.name.."\n"..r.professionName end
@@ -180,10 +179,14 @@ function U.updateWorkshop(page)
         label=function(r)local n=0;for _ in pairs(r.people) do n=n+1 end;return r.name.."\n"..n.." Charaktere" end
         local exact=itemFromQuery(query)
         if #rows==0 and exact then rows[1]={itemID=exact,name=C.itemName(exact),people={}} end
-        page.hint:SetText("Material auswählen: rechts stehen ausdrückliche Gesuche und mögliche Skill-Rezepte. Eigenes Gesuch mit Menge veröffentlichen; 0 entfernt es.")
+        page.hint:SetText("Beruf und Kategorie öffnen, Material auswählen: rechts stehen Gesuche und mögliche Skill-Rezepte. Eigenes Gesuch mit Menge veröffentlichen; 0 entfernt es.")
     end
-    local maxPage;page.listPage,maxPage=populate(page.list,rows,page.listPage,label,key,page.selected)
-    page.listLabel:SetText(#rows.." Treffer · Seite "..page.listPage.." / "..maxPage)
+    local categories=T.categoryIndex()
+    local function paths(row)
+        if mode=="MATERIALS" then return U.materialPaths(row,categories) end
+        return {U.recipePath(row,categories)}
+    end
+    page.list:set(rows,paths,label,key,page.selected,mode,query)
     local item=selected(rows,page.selected,key)
     if not item and mode=="MATERIALS" and #rows==1 and itemFromQuery(query) then item=rows[1];page.selected=item.itemID end
     page.product:SetShown(item~=nil);page.materials.scroll:Hide();page.materialTitle:Hide();page.crafterPrev:Hide();page.crafterNext:Hide();page.crafter:Hide()

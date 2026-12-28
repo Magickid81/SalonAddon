@@ -2,11 +2,11 @@
 
 Salon Addon is a guild utility for **World of Warcraft Forever**, built for **Salon der Schwarzen Rose**. Its interface is currently in German.
 
-Open the movable window with **/salon** or its minimap button. Nine tabs bring together a guild workshop, crafting orders, guild recipes, dungeon signups, a monthly calendar, guild administration and settings. The supplied guild crest appears in the window. All addon notifications stay inside the UI, with no visible guild-chat messages.
+Open the movable window with **/salon** or its minimap button. Eight tabs bring together a guild workshop, crafting orders, guild recipes, equipment enchantments, a monthly calendar, guild administration and settings. The supplied guild crest appears in the window. All addon notifications stay inside the UI, with no visible guild-chat messages.
 
 ## Features
 
-- Search captured recipes by name or crafting spell ID and filter by profession.
+- Browse expandable profession trees with native profession categories, or search for recipes by name or crafting spell ID.
 - Find guild crafters, choose the desired product quantity and calculate the required materials from the crafter's captured recipe.
 - Place crafting orders, accept or decline requests, confirm material shipment, crafting, return shipment and receipt. The players send items through regular in-game mail or trade.
 - Find guildmates who request specific materials, inspect potential skill-up recipes, and publish material shortages based on your own selected skill plan.
@@ -30,6 +30,6 @@ Calendar times use each computer's local time while sharing the same absolute ti
 
 ## Development status
 
-Local development version 0.3.0 passes 34 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
+Local development version 0.4.0 passes 36 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
 
 Source and issue reports: [GitHub](https://github.com/Magickid81/SalonAddon).

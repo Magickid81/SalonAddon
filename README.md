@@ -1,10 +1,10 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.3.0 ist eine lokale Testversion mit Verzauberungsübersicht. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.4.0 ist eine lokale Testversion mit aufklappbaren Berufskategorien. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
-Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/salon`. Es hat neun Registerkarten. Sämtliche Statusmeldungen erscheinen im Fenster; es werden keine sichtbaren Chatnachrichten geschrieben. Escape schließt das Fenster.
+Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/salon`. Es hat acht Registerkarten. Sämtliche Statusmeldungen erscheinen im Fenster; es werden keine sichtbaren Chatnachrichten geschrieben. Escape schließt das Fenster.
 
 | Registerkarte | Funktionen |
 | --- | --- |
@@ -13,12 +13,15 @@ Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/sal
 | Aufträge | Bestellungen annehmen oder ablehnen, Materialversand, Herstellung, Rücksendung und Erhalt bestätigen |
 | Gildenrezepte | Wer kennt ein Rezept, wem fehlt es, wer hat keine oder alte Daten? Auch zuletzt empfangene Offline-Stände |
 | Verzauberungen | Getragene Ausrüstung mit Itemtooltips, passende Verzauberungen, Verzauberer und Materialien aus erfassten Gildenberufen |
-| Dungeons | Termine der Kategorie Dungeon und Rollen-Anmeldungen |
 | Kalender | Monatsansicht ab Montag, Kategorien Dungeon/Raid/Event, eigene Termine anlegen/bearbeiten/löschen, Rollen-Anmeldung und Abmeldung |
 | Admin | Inaktive Charaktere nach WoW-Gildenliste, Standardfilter länger als 30 Tage, Sortierung nach Offlinezeit; rangbasierte Lese-/Schreibrechte |
 | Einstellungen | Drei Hintergrundhelligkeiten, Austausch abschalten, Position zurücksetzen, empfangene Gildendaten lokal löschen |
 
 **Gildenbank gehört nicht zum Addon.** Die Materialübersicht zählt ausschließlich persönliche Taschen und die persönliche Bank dieses Charakters. Für bekannte Bankmengen die Bank mindestens einmal öffnen; Datum und unbekannte Werte werden ausgewiesen.
+
+## Berufskategorien
+
+Berufe & Material und Gildenrezepte zeigen eine aufklappbare Hierarchie aus Beruf, im WoW-Berufsfenster erfassten Kategorien und Rezepten. Materialgesuche erscheinen unter den Rezeptkategorien, in denen das Material verwendet wird. Gesuche ohne bekannte Rezeptzuordnung erscheinen unter Materialgesuche. Suche öffnet die passenden Zweige automatisch. Die Listen lassen sich mit Mausrad oder den Pfeiltasten durchblättern. Bestehende Rezeptdaten ohne Kategorie bleiben unter „Kategorie noch nicht erfasst“ sichtbar. Öffne jeden Beruf einmal neu und gleiche die Gildendaten ab, damit auch die Originalkategorien verfügbar sind.
 
 ## Rezepte innerhalb der Gilde
 
@@ -68,7 +71,7 @@ Für einen gezielten manuellen Vorabtest die ZIP-Datei aus `artifacts/` in `Inte
 
 ## Daten und Grenzen
 
-Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Materialrezepturen, ausdrücklich veröffentlichte Materialgesuche, Herstellungsaufträge und eigene Auftragsbestätigungen, Kalendertermine, Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Persönliche Taschen-/Bankbestände, Gold, Chattexte, Ausrüstung und Zugangsdaten bleiben lokal. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert. Mitglieder brauchen zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
+Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Materialrezepturen, ausdrücklich veröffentlichte Materialgesuche, Herstellungsaufträge und eigene Auftragsbestätigungen, Berufskategorien, Kalendertermine, Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Persönliche Taschen-/Bankbestände, Gold, Chattexte, Ausrüstung und Zugangsdaten bleiben lokal. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert. Mitglieder brauchen zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
 
 Materialalternativen mit mehreren möglichen Gegenständen werden noch nicht ausgewertet. Fehlende Materialdaten werden angezeigt. Der Hersteller prüft die Materialliste vor der Annahme gegen seinen eigenen aktuellen Rezeptstand. Weiterführende Lern- und Herstellvoraussetzungen sowie die tatsächliche Postzustellung werden im Spiel geprüft.
 
@@ -80,7 +83,7 @@ npm test
 npm run build
 ```
 
-34 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+36 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 

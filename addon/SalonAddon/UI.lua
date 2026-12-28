@@ -6,7 +6,7 @@ local gold={.88,.70,.34};local muted={.65,.71,.80};local white={.93,.94,.97}
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
 local roseIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseHeader.blp"
 local minimapIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseMinimap.blp"
-local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Dungeons","Kalender","Admin","Einstellungen","Verzauberungen"}
+local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Verzauberungen","Kalender","Admin","Einstellungen"}
 local roleNames={TANK="Tank",HEALER="Heiler",DAMAGER="Schaden"}
 local function paint(frame,r,g,b,a)
     frame:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
@@ -99,7 +99,6 @@ function U.select(index)
     for i,page in ipairs(U.pages) do page:SetShown(i==index) end
     for i,b in ipairs(U.tabs) do b:SetBackdropBorderColor(unpack(i==index and gold or {.30,.29,.26})) end
     for _,page in ipairs(U.pages) do
-        if page.profession then page.profession.menu:Hide() end
         if page.memberFilter then page.memberFilter.menu:Hide() end
     end
     U.dirty=true;U.update()
@@ -119,17 +118,15 @@ local function home(page)
         b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",14,-15);b.label:SetSize(307,24);b.label:SetJustifyH("LEFT")
         text(b,14,44,307,42,card[2],muted,13)
     end
-    local enchant=button(page,42,290,210,82,"Verzauberungen",function() U.select(9) end)
+    local enchant=button(page,42,290,210,82,"Verzauberungen",function() U.select(5) end)
     enchant.label:ClearAllPoints();enchant.label:SetPoint("TOPLEFT",12,-12);enchant.label:SetSize(186,24);enchant.label:SetJustifyH("LEFT")
     text(enchant,12,39,186,38,"Eigene Ausrüstung und Gildenverzauberer",muted,12)
     page.summary=text(page,42,444,946,90,"",muted,13)
 end
 
 local function recipePage(page)
-    page.page=1
-    page.profession=dropdown(page,8,29,220,function(value) page.professionID=value;page.page=1;U.dirty=true end)
-    page.search=edit(page,252,31,340,"Suche: Name, Rezept-ID oder Rezeptlink",240)
-    page.search:SetScript("OnTextChanged",function() page.page=1;U.dirty=true end)
+    page.search=edit(page,12,31,575,"Suche: Name, Rezept-ID oder Rezeptlink",240)
+    page.search:SetScript("OnTextChanged",function() page.selected=nil;page.memberPage=1;U.dirty=true end)
     page.search:SetScript("OnEnterPressed",function(self)
         local query,notice=C.query(self:GetText())
         if query then self:SetText(query) end
@@ -146,19 +143,10 @@ local function recipePage(page)
         end
     end)
     button(page,614,29,180,30,"Gildendaten abfragen",function() G.request() end)
-    text(page,8,73,992,36,"Rezept auswählen: Rechts siehst du den erfassten Stand jedes Gildencharakters.",muted,12)
-    page.list=panel(page,8,112,440,378);page.rows={}
-    for i=1,12 do
-        local row=button(page.list,1,1+(i-1)*31,438,31,"",function(self)
-            page.selected=self.recipe.id;U.dirty=true
-        end)
-        row.label:ClearAllPoints();row.label:SetPoint("TOPLEFT",40,-7);row.label:SetSize(390,24);row.label:SetJustifyH("LEFT");page.rows[i]=row
-        U.itemIcon(row,4,3,25)
-    end
-    button(page,8,501,70,30,"<",function() page.page=math.max(1,page.page-1);U.dirty=true end)
-    page.pagination=text(page,92,510,260,24,"",muted,12)
-    button(page,378,501,70,30,">",function()
-        page.page=math.min(math.max(1,math.ceil(#(page.filtered or {})/12)),page.page+1);U.dirty=true
+    button(page,810,29,180,30,"Beruf erfassen",function() S.scan() end)
+    text(page,8,73,992,36,"Beruf und Kategorie aufklappen. Für neue Kategorien das eigene Berufsfenster erneut öffnen.",muted,12)
+    page.list=U.createRecipeTree(page,8,112,440,378,12,function(recipe)
+        page.selected=recipe.id;page.memberPage=1;U.dirty=true
     end)
     page.title=text(page,474,114,514,48,"Rezept auswählen",gold,18)
     page.ownCard=panel(page,474,165,514,83)
@@ -178,38 +166,6 @@ local function recipePage(page)
     button(page,900,501,70,30,">",function() page.memberPage=page.memberPage+1;U.dirty=true end)
 end
 
-local function dungeonPage(page)
-    page.page=1
-    text(page,8,8,970,28,"Gilden-Dungeons",gold,20)
-    text(page,8,43,990,38,"Freiwillige Anmeldung. Termine zeigen lokale PC-Zeit; alle sehen denselben Zeitpunkt. Es wird keine Gruppe automatisch gebildet.",muted,12)
-    page.titleInput=edit(page,15,111,270,"Dungeon / Titel",80)
-    page.dateInput=edit(page,307,111,220,"TT.MM.JJJJ HH:MM (lokale Zeit)",16)
-    page.noteInput=edit(page,550,111,290,"Hinweis (optional)",180)
-    button(page,860,110,130,30,"Termin anlegen",function()
-        local when=C.parseDate(page.dateInput:GetText(),time())
-        if not when then S.status("Datum als TT.MM.JJJJ HH:MM, in den nächsten 90 Tagen, eintragen.");return end
-        local ok,notice=G.createEvent(page.titleInput:GetText(),when,page.noteInput:GetText())
-        S.status(notice)
-        if ok then page.titleInput:SetText("");page.noteInput:SetText("") end
-    end)
-    page.rows={}
-    for i=1,6 do
-        local b=button(page,8,164+(i-1)*51,440,48,"",function(self) page.selected=self.event.id;U.dirty=true end)
-        b.label:SetJustifyH("LEFT");page.rows[i]=b
-    end
-    button(page,8,489,70,30,"<",function() page.page=math.max(1,page.page-1);U.dirty=true end)
-    page.pagination=text(page,94,497,260,24,"",muted,12)
-    button(page,378,489,70,30,">",function() page.page=page.page+1;U.dirty=true end)
-    page.details=scrollText(page,475,168,495,268)
-    for i,role in ipairs({"TANK","HEALER","DAMAGER"}) do
-        button(page,475+(i-1)*171,451,160,30,roleNames[role],function()
-            if not G.signup(page.selected,role) then S.status("Zuerst einen aktuellen Gildentermin auswählen.") end
-        end)
-    end
-    button(page,475,493,235,30,"Eigene Anmeldung zurückziehen",function() G.signup(page.selected,nil) end)
-    page.remove=button(page,728,493,245,30,"Eigenen Termin löschen",function() G.removeEvent(page.selected) end)
-end
-
 local function settingsPage(page)
     text(page,25,20,920,30,"Darstellung & Gildendaten",gold,22)
     text(page,25,76,880,56,"Die Fensterhelligkeit verändert den Hintergrund. Schrift und Bedienelemente bleiben gut lesbar.",muted,14)
@@ -223,12 +179,15 @@ local function settingsPage(page)
         if S.db.settings.share then G.request() else G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil;S.Workshop.context(G.key) end
         U.dirty=true
     end)
-    text(page,25,272,930,84,"Geteilt werden: Charaktername, Berufsdaten, Rezepte und Herstellmaterial, gemeldete Materialgesuche, Auftragsdaten, Dungeon-Termine und Anmeldungen. Der Austausch erfolgt unsichtbar innerhalb der Gilde. Persönliche Taschen- und Bankbestände, Gold und Chattexte bleiben lokal.",muted,14)
+    text(page,25,272,930,84,"Geteilt werden: Charaktername, Berufsdaten, Rezepte und Herstellmaterial, gemeldete Materialgesuche, Auftragsdaten, Kalendertermine und Anmeldungen. Der Austausch erfolgt unsichtbar innerhalb der Gilde. Persönliche Taschen- und Bankbestände, Gold und Chattexte bleiben lokal.",muted,14)
     button(page,25,383,295,34,"Fensterposition zurücksetzen",function()
         S.db.settings.position=nil;U.frame:ClearAllPoints();U.frame:SetPoint("CENTER")
     end)
     button(page,342,383,295,34,"Empfangene Gildendaten löschen",function()
-        if G.key then S.db.guilds[G.key].members={} end
+        if G.key then
+            local guild=S.db.guilds[G.key];guild.members={}
+            if guild.workshop then guild.workshop.catalogs={};guild.workshop.orders={};guild.workshop.categories={} end
+        end
         S.status("Empfangene Daten dieser Gilde lokal gelöscht.");U.dirty=true
     end)
     text(page,25,449,920,70,"Salon Addon "..S.version.." · WoW Forever\nÖffnen: Minimap-Knopf oder /salon · Keine sichtbaren Chatnachrichten.\nRezeptstände älter als sieben Tage werden als veraltet markiert.",muted,13)
@@ -259,26 +218,22 @@ function U.create()
     U.guildLabel=text(f,108,52,800,24,"",muted,12)
     button(f,1007,16,30,30,"X",function() f:Hide() end)
     U.tabs={}
-    local widths={68,153,105,135,105,95,72,125,155};local x=20
-    for _,i in ipairs({1,2,3,4,9,5,6,7,8}) do
-        local label=labels[i]
+    local widths={78,186,117,155,160,110,85,125};local x=20
+    for i,label in ipairs(labels) do
         U.tabs[i]=button(f,x,94,widths[i]-6,36,label,function() U.select(i) end);x=x+widths[i]
         local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",20,-148);page:SetSize(1020,540);page:Hide();U.pages[i]=page
     end
     home(U.pages[1]);U.workshopPage(U.pages[2]);U.ordersPage(U.pages[3])
-    recipePage(U.pages[4]);dungeonPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
-    U.enchantmentPage(U.pages[9])
+    recipePage(U.pages[4]);U.enchantmentPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
     U.statusLabel=text(f,24,701,1010,23,"",muted,12)
     f:SetScript("OnShow",function() U.dirty=true end)
     f:SetScript("OnHide",function()
         if U.editor then U.editor:Hide() end
         for _,page in ipairs(U.pages) do
-            if page.profession then page.profession.menu:Hide();page.search:ClearFocus() end
+            if page.search then page.search:ClearFocus() end
             if page.memberFilter then page.memberFilter.menu:Hide() end
-            if page.workshop then page.search:ClearFocus();page.quantity:ClearFocus();page.note:ClearFocus() end
-            if page.enchantments then page.search:ClearFocus() end
+            if page.workshop then page.quantity:ClearFocus();page.note:ClearFocus() end
         end
-        for _,field in ipairs({U.pages[5].titleInput,U.pages[5].dateInput,U.pages[5].noteInput}) do field:ClearFocus() end
     end)
     UISpecialFrames=UISpecialFrames or {};table.insert(UISpecialFrames,"SalonAddonFrame")
     U.style();f:Hide();U.select(1)
@@ -303,35 +258,18 @@ function U.toggle()
 end
 
 local function fillList(page)
-    local profiles=G.profiles()
-    local catalog=M.catalog(profiles)
-    local options={{label="Alle Berufe",value=false}};local professions={}
-    for _,recipe in ipairs(catalog) do professions[recipe.professionID]=recipe.professionName end
-    local sorted={};for id,name in pairs(professions) do sorted[#sorted+1]={label=name,value=id} end
-    table.sort(sorted,function(a,b) return a.label<b.label end)
-    for _,item in ipairs(sorted) do options[#options+1]=item end
-    page.profession:setOptions(options)
-    if page.professionID and not professions[page.professionID] then page.professionID=nil end
-    page.profession.label:SetText((professions[page.professionID] or "Alle Berufe").."  v")
+    local catalog=M.catalog(G.profiles())
     local list={};local query=page.search:GetText()
-    -- Directly pasted item links are resolved on Enter, so no wrong ID match.
     for _,recipe in ipairs(catalog) do
-        if (not page.professionID or recipe.professionID==page.professionID) and M.matches(recipe,query) then
-            list[#list+1]=recipe
-        end
+        if M.matches(recipe,query) then list[#list+1]=recipe end
     end
-    page.filtered=list;page.page=math.min(page.page,math.max(1,math.ceil(#list/12)))
-    for i,row in ipairs(page.rows) do
-        local recipe=list[(page.page-1)*12+i];row:SetShown(recipe~=nil);row.recipe=recipe
-        if recipe then
-            local own=S.character.professions[recipe.professionID]
-            local known=own and own.recipes[recipe.id]
-            row.label:SetText((known and known.learned and "[+] " or "")..recipe.name)
-            U.setItem(row,recipe.output)
-            row:SetBackdropBorderColor(unpack(recipe.id==page.selected and gold or {.20,.24,.31}))
-        end
-    end
-    page.pagination:SetText(#list.." Rezepte · "..page.page.." / "..math.max(1,math.ceil(#list/12)))
+    page.filtered=list
+    local categories=S.Workshop.categoryIndex()
+    page.list:set(list,function(recipe) return {U.recipePath(recipe,categories)} end,function(recipe)
+        local own=S.character.professions[recipe.professionID]
+        local known=own and own.recipes[recipe.id]
+        return (known and known.learned and "|cff63d78c[+]|r " or "")..recipe.name
+    end,function(recipe) return recipe.id end,page.selected,"GUILD",query)
     local recipe=chosen(page)
     if recipe then page.title:SetText(recipe.name) else
         page.title:SetText(#list==0 and "Noch keine passenden Rezepte" or "Rezept auswählen")
@@ -388,29 +326,6 @@ local function guildDetails(page,recipe)
     page.memberCount:SetText(total.." Charaktere · "..#rows.." Treffer · "..page.memberPage.."/"..maxPage)
 end
 
-local function updateDungeons(page)
-    local events={}
-    for _,event in ipairs(M.events(G.profiles(),time())) do if event.kind=="DUNGEON" then events[#events+1]=event end end
-    page.page=math.min(page.page,math.max(1,math.ceil(#events/6)))
-    local selected
-    for i,row in ipairs(page.rows) do
-        local event=events[(page.page-1)*6+i];row:SetShown(event~=nil);row.event=event
-        if event then row.label:SetText(stamp(event.startAt).." · "..event.title) end
-    end
-    for _,event in ipairs(events) do if event.id==page.selected then selected=event end end
-    page.pagination:SetText(#events.." Termine · "..page.page.." / "..math.max(1,math.ceil(#events/6)))
-    page.remove:SetShown(selected~=nil and selected.owner==S.me)
-    if not selected then page.details:set("Termin links auswählen oder oben einen neuen anlegen.\n\nJeder Charakter meldet sich selbst mit seiner Rolle an. Der Ersteller kann seinen Termin löschen. Änderungen werden über das Addon verteilt, solange die Beteiligten online sind.");return end
-    local lines={selected.title,stamp(selected.startAt).." (lokale Zeit)","Erstellt von: "..selected.owner,selected.note,"","Anmeldungen:"}
-    local count={TANK=0,HEALER=0,DAMAGER=0}
-    for _,signup in ipairs(selected.signups) do
-        count[signup.role]=count[signup.role]+1;lines[#lines+1]=roleNames[signup.role].." · "..signup.name
-    end
-    lines[#lines+1]="";lines[#lines+1]=count.TANK.." Tank · "..count.HEALER.." Heiler · "..count.DAMAGER.." Schaden"
-    lines[#lines+1]="Anmeldungen sind unverbindlich und können die Gruppengröße überschreiten."
-    page.details:set(table.concat(lines,"\n"))
-end
-
 function U.update()
     if U.badgeDirty and U.refreshOrderBadge then U.badgeDirty=false;U.refreshOrderBadge() end
     if not U.frame or not U.frame:IsShown() or not U.dirty then return end
@@ -431,12 +346,11 @@ function U.update()
         if recipe then
             guildDetails(page,recipe)
         end
-    elseif U.tab==5 then updateDungeons(page)
+    elseif U.tab==5 then U.updateEnchantments(page)
     elseif U.tab==6 then U.updateCalendar(page)
     elseif U.tab==7 then U.updateAdmin(page)
     elseif U.tab==8 then
         page.share.label:SetText("Unsichtbarer Gildendatenaustausch: "..(S.db.settings.share and "AN" or "AUS"))
-    elseif U.tab==9 then U.updateEnchantments(page)
     end
 end
 
@@ -598,7 +512,7 @@ function U.adminPage(page)
     local rights=page.permissions
     text(rights,24,5,940,55,"Ein ausgewählter Rang und alle höheren Ränge erhalten das Recht. Gildenleitung und fest eingetragene Projektadmins haben immer Zugriff. Die eigentlichen WoW-Gildenränge werden dabei nicht verändert.",muted,13)
     page.permissionInputs={}
-    local descriptions={"Gildenrezepte lesen","Eigenen Rezeptstand teilen","Kalender und Dungeons lesen","Eigene Termine und Anmeldungen schreiben","Adminbereich lesen"}
+    local descriptions={"Gildenrezepte lesen","Eigenen Rezeptstand teilen","Kalender lesen","Eigene Termine und Anmeldungen schreiben","Adminbereich lesen"}
     for i,key in ipairs(M.permissionKeys) do
         text(rights,24,83+(i-1)*53,390,32,descriptions[i],white,14)
         local b=dropdown(rights,435,76+(i-1)*53,480,function(value)

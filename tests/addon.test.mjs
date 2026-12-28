@@ -89,10 +89,10 @@ check('Inactivity filter sorts offline characters and marks unknown values',`
    A={offlineDays=31,rankName='Mitglied',lastOnline='31T'},
    B={offlineDays=90,lastOnline='3M'},C={offlineDays=30},D={},E={online=true,offlineDays=100}},30)
  assert(#rows==2 and rows[1].name=='B' and rows[2].name=='A' and unknown==1)`);
-check('Real UI lifecycle builds all nine tabs, updates without frame leaks',`
+check('Real UI lifecycle builds all eight tabs, updates without frame leaks',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.ready and S.Guild.registered)
- S.scan();S.UI.toggle();assert(#S.UI.pages==9)
- for i=1,9 do S.UI.select(i);S.UI.dirty=true;S.UI.update() end
+ S.scan();S.UI.toggle();assert(#S.UI.pages==8)
+ for i=1,8 do S.UI.select(i);S.UI.dirty=true;S.UI.update() end
  local before=FRAME_COUNT
  for i=1,25 do S.UI.dirty=true;S.UI.update() end
  assert(FRAME_COUNT==before)
@@ -142,7 +142,51 @@ check('Recipe offers remain searchable without other guild scans and show the ow
  assert(#T.recipeOffers('Pläne: Testschwert')==1)
  assert(#T.recipeOffers('Formel')==0)
  S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.mode='RECIPES';page.search:SetText('Testschwert');S.UI.update()
- assert(page.list.rows[1]:IsShown());page.list.rows[1].scripts.OnClick(page.list.rows[1]);S.UI.update();assert(page.product:IsShown())`,{full:true});
+ assert(page.list.rows[1]:IsShown())
+ for _,row in ipairs(page.list.rows) do if row.data and row.data.id==100 then row.scripts.OnClick(row) end end
+ S.UI.update();assert(page.product:IsShown())`,{full:true});
+
+check('Native nested profession categories sync separately from existing recipe snapshots',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
+ local T,G,W=S.Workshop,S.Guild,S.Wire
+ local category=S.character.professions[164].recipes[100].category
+ assert(category[1]=='Schmiedekunst' and category[2]=='Waffen')
+ local original=T.encode('C',NOW);assert(T.decode(original,S.me,'C',NOW).entries[100])
+ local payload=T.encode('K',NOW);assert(T.decode(payload,S.me,'K',NOW).entries[101].path[2]=='Rüstung')
+ local lines={};W.row(lines,'H',2,G.key,'Bert Rose',NOW,'K',0)
+ W.row(lines,'K',3331,333,NOW,'Verzauberkunst','Waffe','Stärke')
+ W.row(lines,'Z',3);local data=table.concat(lines,'\\n')
+ local remote=T.decode(data,'Bert Rose','K',NOW);assert(remote.entries[3331].path[3]=='Stärke')
+ for _,chunk in ipairs(W.chunks(data,'cat')) do T.message(T.categoryPrefix,chunk,'GUILD','Bert Rose') end
+ assert(T.categoryIndex()[333][3331].path[2]=='Waffe')
+ assert(not T.decode(data,'Cara Rose','K',NOW))
+ for _,chunk in ipairs(W.chunks(data,'other')) do T.message(T.categoryPrefix,chunk,'PARTY','Bert Rose') end
+ assert(T.cache().categories['Bert Rose'].sentAt==NOW)
+ assert(not T.decode(data:gsub('Waffe',''), 'Bert Rose','K',NOW))
+ `,{full:true});
+
+check('Profession tree expands and collapses native categories and searches leaves across branches',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan());S.UI.toggle();S.UI.select(4)
+ local page=S.UI.pages[4];local tree=page.list
+ assert(#tree.nodes==1 and tree.nodes[1].label=='Schmiedekunst')
+ tree.rows[1].scripts.OnClick(tree.rows[1]);S.UI.update()
+ assert(#tree.nodes==3 and tree.nodes[2].label=='Rüstung' and tree.nodes[3].label=='Waffen')
+ tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update()
+ assert(tree.nodes[4].data.id==100)
+ tree.rows[4].scripts.OnClick(tree.rows[4]);S.UI.update()
+ assert(page.selected==100 and page.ownCard:IsShown())
+ tree.rows[1].scripts.OnClick(tree.rows[1]);S.UI.update();assert(#tree.nodes==1)
+ page.search:SetText('Testhelm');S.UI.update()
+ assert(#tree.nodes==3 and tree.nodes[3].data.id==101)
+ tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update();assert(page.selected==101)
+ S.UI.select(2);page=S.UI.pages[2];tree=page.list
+ page.search:SetText('Testschwert');S.UI.update()
+ assert(tree.nodes[3].data.id==100 and tree.nodes[2].label=='Waffen')
+ tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update();assert(page.action:IsShown())
+ local r=S.character.professions[164].recipes[100];r.skillUp=true
+ page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()
+ assert(tree.nodes[1].label=='Schmiedekunst' and tree.nodes[2].label=='Waffen' and tree.nodes[3].data.itemID==200)
+ `,{full:true});
 
 check('Enchantments distinguish two-handed, shield, weapon and armor slot restrictions',`
  local E=S.Enchantments
@@ -171,7 +215,7 @@ check('Enchant page matches learned guild recipes to worn gear, presents makers 
  local item=E.equipment()[15];assert(item.slot==16 and item.guid=='Item-guid-16' and item.enchantID==0)
  local rows=E.forItem(item,'');assert(#rows==2 and rows[1].id==201 and rows[1].confirmed and not rows[2].confirmed)
  assert(rows[1].makers[1].name=='Bert Rose' and E.materials(rows[1],rows[1].makers[1])[1].count==4)
- S.UI.toggle();S.UI.select(9);local page=S.UI.pages[9];page.slot=16;S.UI.dirty=true;S.UI.update()
+ S.UI.toggle();S.UI.select(5);local page=S.UI.pages[5];page.slot=16;S.UI.dirty=true;S.UI.update()
  page.rows[1].scripts.OnClick(page.rows[1]);S.UI.update()
  assert(page.maker:GetText():find('Bert Rose',1,true) and page.materials.rows[1].itemIcon.itemID==200)
  assert(page.detailTitle:GetText()=='Waffe - Stärke')
@@ -279,14 +323,19 @@ check('A forged leader policy from an ordinary member is ignored',`
  data=S.Wire.encode(p,G.key,'Bert Rose',NOW)
  for _,chunk in ipairs(S.Wire.chunks(data,'y')) do G.message(G.prefix,chunk,'GUILD','Bert Rose') end
  assert(S.Access.policy().revision==10)`,{full:true});
-check('Dungeon and raid events stay separate, edits retain signups',`
+check('Dungeon and raid events share the calendar, edits retain signups',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
  assert(G.createEvent('Raid',NOW+3600,'Bitte pünktlich','RAID'))
  local id=next(G.own().events);assert(G.signup(id,'TANK'))
  assert(G.updateEvent(id,'Neuer Raid',NOW+7200,'','RAID'))
  assert(G.own().signups[id]=='TANK' and G.own().events[id].title=='Neuer Raid')
- S.UI.toggle();S.UI.select(5);assert(S.UI.pages[5].pagination:GetText():find('0 Termine',1,true))
- S.UI.select(6);assert(S.UI.pages[6].eventCount:GetText():find('1 Termine',1,true))
+ assert(G.createEvent('Dungeon',NOW+3600,'','DUNGEON'))
+ S.UI.toggle();assert(#S.UI.tabs==8)
+ for _,tab in ipairs(S.UI.tabs) do assert(tab.label:GetText()~='Dungeons') end
+ S.UI.select(6);local calendar=S.UI.pages[6];assert(calendar.eventCount:GetText():find('2 Termine',1,true))
+ local dungeon,raid=false,false;for _,row in ipairs(calendar.eventRows) do
+    if row.event then dungeon=dungeon or row.event.kind=='DUNGEON';raid=raid or row.event.kind=='RAID' end
+ end;assert(dungeon and raid)
  S.UI.openEventEditor(nil,S.Model.events(G.profiles(),NOW)[1]);assert(S.UI.deleteEventButton:IsShown())
  S.UI.openEventEditor({year=2027,month=1,day=15});assert(not S.UI.deleteEventButton:IsShown())
  assert(G.removeEvent(id));assert(not G.signup(id,'TANK'))`,{full:true});
