@@ -94,6 +94,7 @@ function U.updateEnchantments(page)
         page.lastLink=item and item.link;page.recipeID=nil;page.recipePage=1;page.makerIndex=1
     end
     if item then
+        page.search.hint:SetText("Verzauberung für "..item.label.." suchen")
         page.equippedTitle:SetText(item.name or (item.label.." – leer"))
         page.equippedStatus:SetText(item.label..(item.enchantID and item.enchantID>0 and " · Bereits verzaubert (Details im Gegenstandstooltip)" or ""))
     end
@@ -116,7 +117,7 @@ function U.updateEnchantments(page)
     if not chosen then
         page.detailTitle:SetText("Verzauberung wählen")
         if not item or not item.link then page.detail:set("Dieser Ausrüstungsplatz ist leer. Wähle einen getragenen Gegenstand aus.")
-        elseif #rows==0 then page.detail:set("Keine passenden erfassten Gildenrezepte. Verzauberer müssen ihren Beruf öffnen und die Gildendaten abgleichen.")
+        elseif #rows==0 then page.detail:set("Keine passenden Verzauberungen für "..item.label.." erfasst. Verzauberer können ihre Berufsrezepte über den Gildenabgleich bereitstellen.")
         else page.detail:set("Wähle ein Rezept in der mittleren Liste, um Verzauberer und Materialien zu sehen.") end
         page.materialTitle:SetText("Benötigte Materialien");page.footer:SetText("");return
     end

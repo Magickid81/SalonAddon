@@ -1,3 +1,7 @@
+# 0.6.6 – Verzauberungen nach Ausrüstungsplatz (lokale Testversion)
+
+- Die Zuordnung zum angeklickten Ausrüstungsplatz ist zwingend, auch wenn die native Eignungsprüfung für andere Rezepte positiv zurückkommt. Kopf-/Beinverzauberungen erscheinen auf beiden passenden Plätzen; Rezepte ohne zugeordneten Platz werden ausgeblendet.
+
 # 0.6.5 – Gildendatenaustausch (lokale Testversion)
 
 - Rezept-, Handwerks-, Kategorie- und Kalenderpakete kodieren Sonderzeichen als ASCII-Escapes, damit Umlaute nicht zwischen zwei Addon-Nachrichten getrennt werden. Der bestehende Decoder und das Paketformat bleiben kompatibel.

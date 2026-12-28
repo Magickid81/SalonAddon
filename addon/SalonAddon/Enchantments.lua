@@ -62,8 +62,11 @@ function E.slotKind(name)
     if contains(text,{"brust","chest"}) then return "CHEST" end
     if contains(text,{"hals","neck","amulett"}) then return "NECK" end
     if contains(text,{"schulter","shoulder"}) then return "SHOULDER" end
-    if contains(text,{"kopf","helm","head"}) then return "HEAD" end
-    if contains(text,{"beine","beinlinge","leggings","legs"}) then return "LEGS" end
+    local head=contains(text,{"kopf","helm","head"})
+    local legs=contains(text,{"beine","beinlinge","beinrüstung","beinschutz","beinverzauber","hose","leggings","legs","leg armor","leg armour","leg slot","leg item","pants"})
+    if head and legs then return "HEAD_LEGS" end
+    if head then return "HEAD" end
+    if legs then return "LEGS" end
     if contains(text,{"gürtel","taille","belt","waist"}) then return "WAIST" end
     if contains(text,{"ring","finger"}) then return "RING" end
     if contains(text,{"fernkampf","ranged","scope","zielfernrohr"}) then return "RANGED" end
@@ -74,6 +77,7 @@ function E.slotMatches(kind,item)
     if not item or not item.link or not kind then return false end
     local slots={HEAD=1,NECK=2,SHOULDER=3,BACK=15,CHEST=5,WRIST=9,HANDS=10,WAIST=6,LEGS=7,FEET=8,RANGED=18}
     if slots[kind] then return item.slot==slots[kind] end
+    if kind=="HEAD_LEGS" then return item.slot==1 or item.slot==7 end
     if kind=="RING" then return item.slot==11 or item.slot==12 end
     if kind=="SHIELD" then return item.slot==17 and item.equipLoc=="INVTYPE_SHIELD" end
     if kind=="OFFHAND" then return item.slot==17 and item.equipLoc=="INVTYPE_HOLDABLE" end
@@ -129,18 +133,19 @@ function E.forItem(item,query)
     local result={};local needle=(query or ""):lower()
     for _,r in pairs(E.guildRecipes()) do
         if needle=="" or r.name:lower():find(needle,1,true) or tostring(r.id)==needle then
-            local native=E.validation(r.id,item)
             local kind=E.slotKind(r.name)
-            if not kind and native~=true then
+            if not kind then
                 local recipeInfo=C.call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo,r.id)
                 if recipeInfo and recipeInfo.isEnchantingRecipe==true then kind=E.slotKind(E.description(r.id)) end
             end
             local slotMatch=E.slotMatches(kind,item)
+            -- The target slot is mandatory, including when the client reports a
+            -- positive answer for a recipe belonging to another equipment slot.
+            local native=slotMatch and E.validation(r.id,item)
             local own=r.makers[S.me]
-            -- A negative result for a recipe known by this player is decisive.
-            -- A non-enchanter's client may be unable to validate an unlearned
-            -- remote recipe; keep only the carefully matched, labelled slot hints.
-            if native==true or slotMatch and not (native==false and own and not own.stale) then
+            -- A negative result for a locally known recipe is decisive. For a
+            -- remote recipe the client may lack information; mark it as a slot hint.
+            if slotMatch and not (native==false and own and not own.stale) then
                 local makers={};for _,maker in pairs(r.makers) do makers[#makers+1]=maker end
                 table.sort(makers,function(a,b)
                     if a.stale~=b.stale then return not a.stale end

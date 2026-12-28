@@ -299,6 +299,32 @@ check('Enchant page matches learned guild recipes to worn gear, presents makers 
  gearLink='item:900:1234:0';S.refresh();S.UI.update();assert(page.equippedStatus:GetText():find('Bereits verzaubert',1,true))
  assert(S.UI.mapButton:GetWidth()==28 and not T.encode('C',NOW):find('Item-guid-16',1,true))`,{full:true});
 
+check('Selecting legs shows only leg enchants even when native validation accepts every recipe',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local E,G=S.Enchantments,S.Guild
+ GetInventoryItemLink=function(_,slot) if slot==1 or slot==5 or slot==7 then return 'item:'..(900+slot)..':0' end end
+ C_Item.GetItemInfoInstant=function(link)
+    local id=tonumber(link:match('item:(%d+)'));return id,'Rüstung','Stoff',({[901]='INVTYPE_HEAD',[905]='INVTYPE_CHEST',[907]='INVTYPE_LEGS'})[id],9000,4,1
+ end
+ ItemLocation={CreateFromEquipmentSlot=function(_,slot)return {slot=slot} end}
+ C_Item.GetItemGUID=function(loc)return 'Item-guid-'..loc.slot end
+ C_TradeSkillUI.IsEnchantTargetValid=function()return true end
+ local p={name='Verzauberkunst',rank=300,maximum=300,scannedAt=NOW,recipes={
+    [201]={name='Beine - Stärke',learned=true},[202]={name='Brust - Ausdauer',learned=true},
+    [203]={name='Kopf - Beweglichkeit',learned=true},[204]={name='Schild - Abwehr',learned=true},
+    [205]={name='Kopf oder Beine - Schutz',learned=true},[206]={name='Brillantes Zauberöl',learned=true},
+    [207]={name='Arkanum des Schutzes',learned=true},[208]={name='Unbekannter Effekt',learned=true}}}
+ C_Spell={GetSpellDescription=function(id) if id==207 then return 'Verzaubert einen Gegenstand, der am Kopf oder an den Beinen getragen wird.' end end}
+ C_TradeSkillUI.GetRecipeInfo=function(id)return {isEnchantingRecipe=id==207} end
+ S.db.guilds[G.key].members['Bert Rose']={professions={[333]=p},events={},signups={}}
+ S.UI.toggle();S.UI.select(5);local page=S.UI.pages[5]
+ for _,b in ipairs(page.gear) do if b.slot==7 then b.scripts.OnClick(b);break end end
+ S.UI.update();local visible={};for _,b in ipairs(page.rows) do if b:IsShown() then visible[b.recipe.id]=true end end
+ assert(visible[201] and visible[205] and visible[207])
+ assert(not visible[202] and not visible[203] and not visible[204] and not visible[206] and not visible[208])
+ for _,b in ipairs(page.gear) do if b.slot==5 then b.scripts.OnClick(b);break end end
+ S.UI.update();assert(page.rows[1].recipe.id==202 and not page.rows[2]:IsShown())
+ `,{full:true});
+
 check('Workshop quotes requested item quantities, merges duplicate reagents, and exposes item tooltip',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  C_TradeSkillUI.GetRecipeSchematic=function(id) return {outputItemID=id+1000,quantityMin=2,quantityMax=3,

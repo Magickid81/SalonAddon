@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.5 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.6 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -49,7 +49,7 @@ Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein klein
 
 ## Verzauberungen
 
-Öffne den Reiter **Verzauberungen**, wähle einen getragenen Gegenstand und anschließend ein Rezept. Rechts stehen die verfügbaren Verzauberer, ihr Online-/Datenstatus und die benötigten Materialien. Der WoW-Tooltip zeigt die aktuelle Verzauberung. Das Spiel kann nicht alle fremden Rezepte lokal prüfen. In solchen Fällen sind Treffer anhand des Ausrüstungsplatzes ausdrücklich als Platzvorschläge markiert; die Eignung wird beim Verzaubern im Handelsfenster geprüft. Hierfür müssen Mitglieder ihre Verzauberkunst bereits erfasst und die Gildendaten abgeglichen haben. Persönliche Ausrüstung bleibt lokal.
+Öffne den Reiter **Verzauberungen**, wähle einen getragenen Gegenstand und anschließend ein Rezept. Rechts stehen die verfügbaren Verzauberer, ihr Online-/Datenstatus und die benötigten Materialien. Der WoW-Tooltip zeigt die aktuelle Verzauberung. Die Rezeptliste enthält ausschließlich Verzauberungen, deren Ziel zum ausgewählten Ausrüstungsplatz passt. Das Spiel kann nicht alle fremden Rezepte lokal prüfen. In solchen Fällen sind Treffer anhand des Ausrüstungsplatzes ausdrücklich als Platzvorschläge markiert; die Eignung wird beim Verzaubern im Handelsfenster geprüft. Hierfür müssen Mitglieder ihre Verzauberkunst bereits erfasst und die Gildendaten abgeglichen haben. Persönliche Ausrüstung bleibt lokal.
 
 ## Kalender und Berechtigungen
 
