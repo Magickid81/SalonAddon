@@ -21,7 +21,7 @@ end
 
 function S.scan()
     if not U.frame or not U.frame:IsShown() then return false end
-    C.refreshProfessions(S.character)
+    C.refreshProfessions(S.character);S.Workshop.invalidateCrafts()
     local job,message=C.beginProfessionScan(S.character,time())
     if not job then S.status(message);return false end
     S.scanJob=job;job.nextAt=GetTime();S.pendingProfessionScan=false
@@ -59,6 +59,24 @@ function S.checkLoginReminders()
     end
 end
 
+-- Keep the existing account store for its first verified world so upgrades
+-- retain every recipe and order. Other rulesets use their own local stores;
+-- on-wire guild keys stay unchanged for older clients in the same guild.
+local function selectWorldStore(root,scope,character)
+    root.characterScopes=root.characterScopes or {}
+    if scope then root.characterScopes[character]=scope
+    else scope=root.characterScopes[character] end
+    if not root.storageScope and scope then root.storageScope=scope end
+    if root.storageScope and scope~=root.storageScope then
+        root.worldStores=root.worldStores or {}
+        local key=scope or "unknown"
+        root.worldStores[key]=root.worldStores[key] or {}
+        local store=root.worldStores[key];store.settings=root.settings
+        return store
+    end
+    return root
+end
+
 local function login()
     SalonAddonDB=type(SalonAddonDB)=="table" and SalonAddonDB or {}
     S.db=SalonAddonDB
@@ -66,9 +84,11 @@ local function login()
     if S.db.settings.share==nil then S.db.settings.share=true end
     S.db.settings.brightness=tonumber(S.db.settings.brightness) or .025
     S.db.settings.brightness=math.max(.02,math.min(.18,S.db.settings.brightness))
-    S.db.characters=S.db.characters or {};S.db.guilds=S.db.guilds or {}
     S.me,S.realm=C.identity()
     if not S.me then return end
+    S.ruleset=C.ruleset(S.realm);S.storageScope=C.storageScope(S.ruleset,S.realm)
+    S.db=selectWorldStore(SalonAddonDB,S.storageScope,S.me)
+    S.db.characters=S.db.characters or {};S.db.guilds=S.db.guilds or {}
     S.db.characters[S.me]=S.db.characters[S.me] or {professions={},guildData={}}
     S.character=S.db.characters[S.me]
     S.character.guildData=S.character.guildData or {}
@@ -132,6 +152,7 @@ frame:SetScript("OnUpdate",function(_,elapsed)
     if shown then
         S.Workshop.tickCategoryLookup()
         local now=GetTime()
+        if U.tab==8 and now>=(S.syncStatusAt or 0) then S.syncStatusAt=now+1;U.dirty=true end
         if S.scanAt and now>=S.scanAt then S.scanAt=nil;S.scan() end
         local job=S.scanJob
         if job and now>=job.nextAt then

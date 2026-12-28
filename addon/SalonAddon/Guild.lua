@@ -11,7 +11,7 @@ function G.context()
     if key~=G.key then
         G.key=key;G.queue={};G.queueIndex=1;G.transfers={};G.roster={};G.requestTimes={}
         G.sendAt=nil;G.calendarAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={}
-        G.retryAt=nil;G.sendFailures=0
+        G.retryAt=nil;G.sendFailures=0;G.repairRequests={};G.repairAt=nil;G.lastRequest=nil
         if key then
             S.db.guilds[key]=S.db.guilds[key] or {members={}}
             S.character.guildData[key]=S.character.guildData[key] or {events={},signups={}}
@@ -62,13 +62,61 @@ function G.profiles()
             -- profile. A newer legacy-only profile still works after a downgrade.
             local legacy=member and not calendar or member and calendar and member.sentAt and member.sentAt>calendar.sentAt
                 and member.version and M.newer("0.6.0",member.version)
-            if calendar and not legacy and S.Access.can("calendarWrite",name) then
-                result[name]={professions=member and member.professions or {},events=calendar.events,
-                    signups=calendar.signups,signupTimes=calendar.signupTimes}
-            elseif member then result[name]=member end
+            local calendarAllowed=S.Access.can("calendarWrite",name)
+            if member or calendar and calendarAllowed then
+                local schedule=calendarAllowed and (calendar and not legacy and calendar or member) or nil
+                result[name]={professions=member and S.Access.can("recipesWrite",name) and member.professions or {},
+                    events=schedule and schedule.events or {},signups=schedule and schedule.signups or {},
+                    signupTimes=schedule and schedule.signupTimes or {},version=member and member.version,
+                    sentAt=member and member.sentAt,receivedAt=member and member.receivedAt}
+            end
         end
     end
     return result
+end
+
+-- Called by the visible status panel only; count each completed snapshot once.
+function G.syncReport()
+    local report={members={},online=0,onlineProfiles=0,profiles=0,catalogs=0,outgoing=0}
+    if not G.key then return report end
+    local guild=S.db.guilds[G.key]
+    local workshop=guild.workshop or {}
+    local now=GetTime();local catalogs=workshop.catalogs or {}
+    local pendingCatalogs=S.Workshop and S.Workshop.transfers[S.Workshop.catalogPrefix] or {}
+    local function count(rows) local n=0;for _ in pairs(rows or {}) do n=n+1 end;return n end
+    local function progress(transfer)
+        if transfer then return transfer.got.."/"..transfer.count end
+    end
+    for name,member in pairs(G.roster) do
+        if name~=S.me then
+            local profile=guild.members[name];local catalog=catalogs[name]
+            local incoming=G.transfers[name];local crafting=pendingCatalogs[name]
+            if member.online then report.online=report.online+1 end
+            if profile then
+                report.profiles=report.profiles+1
+                if member.online then report.onlineProfiles=report.onlineProfiles+1 end
+                if profile.recipeCount==nil then
+                    profile.recipeCount=0
+                    for _,profession in pairs(profile.professions or {}) do profile.recipeCount=profile.recipeCount+count(profession.recipes) end
+                end
+            end
+            if catalog then report.catalogs=report.catalogs+1;catalog.entryCount=catalog.entryCount or count(catalog.entries) end
+            if member.online or profile or catalog or incoming or crafting then
+                report.members[#report.members+1]={name=name,online=member.online,version=profile and profile.version,
+                    professions=profile and count(profile.professions),recipes=profile and profile.recipeCount,
+                    catalog=catalog and catalog.entryCount,last=math.max(profile and (profile.receivedAt or profile.sentAt) or 0,catalog and catalog.sentAt or 0),
+                    profileProgress=progress(incoming),catalogProgress=progress(crafting),
+                    stalled=(incoming and now-(incoming.lastProgress or incoming.started)>=30) or (crafting and now-(crafting.lastProgress or crafting.started)>=30)}
+            end
+        end
+    end
+    report.outgoing=math.max(0,#G.queue-G.queueIndex+1)+math.max(0,#G.calendarQueue-G.calendarIndex+1)
+    for _,queue in pairs(S.Workshop and S.Workshop.queues or {}) do
+        report.outgoing=report.outgoing+math.max(0,#(queue.messages or {})-queue.index+1)
+    end
+    report.planned=G.sendAt~=nil or G.calendarAt~=nil or S.Workshop and (S.Workshop.catalogAt~=nil or S.Workshop.ordersAt~=nil or S.Workshop.offersAt~=nil or S.Workshop.categoryAt~=nil)
+    table.sort(report.members,function(a,b) if a.online~=b.online then return a.online==true end;return a.name<b.name end)
+    return report
 end
 
 function G.scheduleCalendar(delay)
@@ -107,7 +155,7 @@ end
 function G.schedule(delay)
     if G.key and S.db.settings.share then
         local at=GetTime()+(delay or 3)
-        G.sendAt=at;G.calendarAt=math.min(G.calendarAt or at,at)
+        G.sendAt=math.min(G.sendAt or at,at);G.calendarAt=math.min(G.calendarAt or at,at)
     end
     if S.Workshop then S.Workshop.scheduleCatalog(delay) end
 end
@@ -129,8 +177,8 @@ function G.publish()
     if not payload then S.status(err);return end
     G.counter=G.counter+1
     local token=tostring(now)..tostring(G.counter)
-    -- A new complete snapshot supersedes queued, unsent data. Receivers commit
-    -- only a complete matching transfer, never a partial recipe list.
+    -- The regular sender starts this snapshot only after the previous queue
+    -- completes. Receivers commit only a complete matching transfer.
     G.queue=W.chunks(payload,token) or {};G.queueIndex=1
 end
 
@@ -146,7 +194,43 @@ function G.request()
     if G.calendarRegistered then C.call(C_ChatInfo.SendAddonMessage,G.calendarPrefix,"Q","GUILD") end
     if S.Workshop then S.Workshop.request() end
     G.schedule(2+math.random()*8)
-    S.status("Gildendaten angefragt. Größere Rezeptlisten brauchen etwas Zeit.")
+    S.status("Gildendaten angefragt. Den Fortschritt siehst du unter Einstellungen.")
+end
+
+-- Targeted repair queries stay in the guild addon channel, so only the
+-- named sender repeats its snapshot. Older clients safely ignore Q:<name>.
+function G.queryKind(message)
+    if message=="Q" then return "all" end
+    if message:sub(1,2)=="Q:" then return message:sub(3)==S.me and "target" or false end
+end
+
+function G.clearRecovery(prefix,sender)
+    local requests=G.repairRequests and G.repairRequests[prefix]
+    if requests then requests[sender]=nil end
+end
+
+function G.checkStalledTransfers(now)
+    if not G.key or not S.db.settings.share or G.repairAt and now<G.repairAt then return false end
+    G.repairAt=now+10
+    local streams={[G.prefix]=G.transfers,[G.calendarPrefix]=G.calendarTransfers}
+    for prefix,transfers in pairs(S.Workshop and S.Workshop.transfers or {}) do streams[prefix]=transfers end
+    G.repairRequests=G.repairRequests or {}
+    for prefix,transfers in pairs(streams) do
+        for sender,transfer in pairs(transfers) do
+            local member=G.roster[sender]
+            if member and member.online and now-(transfer.lastProgress or transfer.started)>=30 then
+                local requests=G.repairRequests[prefix] or {};G.repairRequests[prefix]=requests
+                local record=requests[sender] or {attempts=0,at=0}
+                if record.attempts<2 and (record.attempts==0 or now-record.at>=60) then
+                    if G.sendPacket(prefix,"Q:"..sender) then
+                        record.attempts=record.attempts+1;record.at=now;requests[sender]=record
+                    end
+                    return true
+                end
+            end
+        end
+    end
+    return false
 end
 
 function G.message(prefix,message,channel,sender)
@@ -155,10 +239,11 @@ function G.message(prefix,message,channel,sender)
         or type(message)~="string" or #message>240 then return end
     sender=M.character(sender,S.realm)
     if sender==S.me or not G.roster[sender] then return end
-    local now=GetTime()
+    local now=GetTime();local query=G.queryKind(message)
+    if query==false then return end
     if prefix==G.calendarPrefix then
-        if message=="Q" then
-            local key="cal:"..sender
+        if query then
+            local key="cal:"..query..":"..sender
             if not G.requestTimes[key] or now-G.requestTimes[key]>=60 then
                 G.requestTimes[key]=now
                 local at=now+2+math.random()*8;G.calendarAt=math.min(G.calendarAt or at,at)
@@ -170,16 +255,17 @@ function G.message(prefix,message,channel,sender)
                 local collection=S.db.guilds[G.key].calendars
                 local previous=collection[sender]
                 if snapshot and (not previous or snapshot.revision>=previous.revision and snapshot.sentAt>=previous.sentAt) then
-                    collection[sender]=snapshot;G.reconcileSignups();S.refresh()
+                    collection[sender]=snapshot;G.clearRecovery(prefix,sender);G.reconcileSignups();S.refresh()
                     if S.checkLoginReminders then S.checkLoginReminders() end
                 end
             end
         end
         return
     end
-    if message=="Q" then
-        if not G.requestTimes[sender] or now-G.requestTimes[sender]>=60 then
-            G.requestTimes[sender]=now
+    if query then
+        local key="profile:"..query..":"..sender
+        if not G.requestTimes[key] or now-G.requestTimes[key]>=60 then
+            G.requestTimes[key]=now
             -- Spread replies. The receive buffer permits a full 40-player guild
             -- simultaneously while bounding aggregate in-flight memory below.
             G.schedule(3+math.random()*40)
@@ -199,9 +285,9 @@ function G.message(prefix,message,channel,sender)
                 end
             end
             profile.policy=nil
-            if not S.Access.can("recipesWrite",sender) then profile.professions={} end
+            if not S.Access.can("recipesWrite",sender) then profile.professions={};profile.recipeCount=0 end
             if not S.Access.can("calendarWrite",sender) then profile.events={};profile.signups={} end
-            S.db.guilds[G.key].members[sender]=profile
+            S.db.guilds[G.key].members[sender]=profile;G.clearRecovery(prefix,sender)
             S.Workshop.scheduleCategoryLookup()
             if S.checkLoginReminders then S.checkLoginReminders() end
             if profile.version and M.newer(profile.version,S.version) then
@@ -233,11 +319,14 @@ end
 
 function G.tick(elapsed)
     if G.calendarAt and GetTime()>=G.calendarAt and not G.calendarQueue[G.calendarIndex] then G.calendarAt=nil;G.publishCalendar() end
-    if G.sendAt and GetTime()>=G.sendAt then G.sendAt=nil;G.publish() end
+    -- Finish the current snapshot before starting an updated one. Repeated
+    -- guild queries must not replace its header halfway through the transfer.
+    if G.sendAt and GetTime()>=G.sendAt and not G.queue[G.queueIndex] then G.sendAt=nil;G.publish() end
     G.elapsed=(G.elapsed or 0)+elapsed
     if G.elapsed<0.18 then return end
     G.elapsed=0
     if G.retryAt and GetTime()<G.retryAt then return end
+    if G.checkStalledTransfers(GetTime()) then return end
     if S.Workshop and S.Workshop.tick(true) then return end
     if G.key and S.db.settings.share and G.calendarQueue[G.calendarIndex] then
         if G.sendPacket(G.calendarPrefix,G.calendarQueue[G.calendarIndex]) then

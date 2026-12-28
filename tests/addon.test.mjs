@@ -74,8 +74,8 @@ check('Missing or mismatched chunks never commit and expire',`
  local t={};S.Wire.receive(t,'a','B:T:2:181',0)
  assert(not S.Wire.receive(t,'a','D:X:1:'..string.rep('x',180),1))
  assert(not S.Wire.receive(t,'a','D:T:2:x',2));assert(t.a)
- S.Wire.receive(t,'b','B:B:1:1',601);assert(not t.a)
- assert(not S.Wire.receive(t,'b','D:B:1:too long',602) and not t.b)`);
+ S.Wire.receive(t,'b','B:B:1:1',603);assert(not t.a)
+ assert(not S.Wire.receive(t,'b','D:B:1:too long',604) and not t.b)`);
 check('Malformed packet fuzz never crashes decoder or allocates unbounded entries',`
  local inputs={'','B:x:999999999:2','D:x:0:x','H\\t1','D::1:',string.char(0),'Z\\t1'}
  for _,value in ipairs(inputs) do
@@ -184,6 +184,22 @@ check('Recipe offers use real unbound bag items and cached personal bank items, 
  S.UI.toggle();assert(bagReads==6)
  `,{full:true});
 
+check('Recipe offer details distinguish missing recipes from insufficient profession skill',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G,T=S.Guild,S.Workshop
+ local reads=0;C_TooltipInfo={GetItemByID=function(id)
+    reads=reads+1;return {lines={{leftText='Pläne: Testhelm'},{leftText='Benötigt Schmiedekunst (275)'}}}
+ end}
+ S.bagRecipes={[501]={itemID=501,name='Pläne: Testhelm',count=1,professionID=164,professionName='Schmiedekunst'}}
+ local guild=S.db.guilds[G.key]
+ for name,rank in pairs({['Bert Rose']=200,['Cara Rose']=300}) do
+    guild.members[name]={professions={[164]={name='Schmiedekunst',rank=rank,maximum=300,scannedAt=NOW,recipes={[101]={name='Testhelm',learned=false}}}},events={},signups={}}
+ end
+ local item=T.recipeOffers('item:501')[1];assert(item.recipe and reads==0 and #item.members==2)
+ local requirement,ownRank=T.offerEligibility(item)
+ assert(requirement.rank==275 and ownRank==300 and item.members[1].name=='Cara Rose' and item.members[1].skillReady)
+ assert(item.members[2].name=='Bert Rose' and item.members[2].skillReady==false)
+ T.offerEligibility(item);assert(reads==1)
+ `,{full:true});
 check('Published recipe offers roundtrip independently and withdrawals clear cached offers',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T,G,W=S.Workshop,S.Guild,S.Wire
  S.bagRecipes={[501]={itemID=501,name='Formel: Schutz',count=2,professionID=333,professionName='Verzauberkunst'}}
@@ -447,6 +463,19 @@ check('Two isolated player stores exchange an order through the complete workflo
  assert(S.UI.unreadOrderCount==2 and S.UI.mapButton.orderCount:GetText()=='2')
  S.UI.mapButton.scripts.OnClick(S.UI.mapButton);assert(not S.UI.mapButton.orderBadge:IsShown() and S.UI.tab==3)`,{full:true});
 
+check('Manufacturer search reuses its index and invalidates on new data and closing the window',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G,T,W=S.Guild,S.Workshop,S.Wire
+ S.UI.toggle();S.UI.select(2)
+ local first=T.findCrafts('');local index=T.craftIndex;assert(#first>0 and index)
+ assert(T.findCrafts('Testschwert')[1] and T.craftIndex==index)
+ local localRecipe=T.localCatalog()[100]
+ local lines={};W.row(lines,'H',2,G.key,'Bert Rose',NOW,'C',0)
+ W.row(lines,'C',100,164,'Blacksmithing','Test Sword',localRecipe.output,1,1,0,NOW,'200:3');W.row(lines,'Z',3)
+ for _,packet in ipairs(W.chunks(table.concat(lines,'\\n'),'IndexPeer')) do G.message(T.catalogPrefix,packet,'GUILD','Bert Rose') end
+ assert(not T.craftIndex)
+ local rows=T.findCrafts('Test Sword');assert(#rows==1 and #rows[1].crafters==2)
+ S.UI.frame:Hide();assert(not T.craftIndex)
+ `,{full:true});
 check('Multilingual tailoring and enchantment snapshots arrive intact from a guild peer',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T,G,W=S.Workshop,S.Guild,S.Wire;local key=G.key
  local receiver={db=S.db,character=S.character,name=S.me}
@@ -510,7 +539,36 @@ check('Fixed full-name owners retain all rights at the lowest guild rank',`
  assert(S.Access.set('adminRead',2))
  S.me='Magickid Waldhain';G.roster[S.me]={rankIndex=99}
  assert(S.Access.can('calendarWrite') and S.Access.can('managePermissions'))
+ S.ruleset='pvp';assert(not S.Access.can('managePermissions'))
+ S.ruleset='normal';assert(S.Access.can('managePermissions'))
  S.me='Magickid Irgendwer';G.roster[S.me]={rankIndex=99};assert(not S.Access.can('managePermissions'))`,{full:true});
+check('Forever rule detection preserves legacy data and isolates other ruleset stores',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,C=S.Guild,S.Client;local root=SalonAddonDB
+ assert(S.ruleset=='normal' and S.db==root and root.storageScope:find('@normal',1,true))
+ assert(ScanForTest());local original=S.character;local key=G.key
+ G.own().events['Anna Rose:1:1']={title='PvE-Termin',startAt=NOW+3600,kind='EVENT'}
+ C_GameRules.IsGameRuleActive=function(rule)return rule==Enum.GameRule.PvPRuleset end
+ G.key=nil;S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ assert(S.ruleset=='pvp' and S.db~=root and S.character~=original and G.key==key)
+ assert(next(S.character.professions)==nil and next(G.own().events)==nil)
+ G.own().events['Anna Rose:2:1']={title='PvP-Termin',startAt=NOW+3600,kind='EVENT'}
+ C_GameRules.IsGameRuleActive=function()return false end
+ G.key=nil;S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ assert(S.db==root and S.character==original and G.own().events['Anna Rose:1:1'] and not G.own().events['Anna Rose:2:1'])
+ C_GameRules.IsGameRuleActive=function()return true end;assert(C.ruleset('')=='hardcore')
+ C_GameRules=nil;assert(C.ruleset('CAMWOW EU5 Realm 1 PvE')=='normal' and C.ruleset('RP-PvP')=='rppvp')
+ `,{full:true});
+check('A changed guild rank policy immediately filters previously cached recipes and calendar entries',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild;local guild=S.db.guilds[G.key]
+ local name='Cara Rose';local id=name..':1:1'
+ guild.members[name]={version='0.6.8',professions={[164]={name='Schmiedekunst',recipes={[100]={learned=true}}}},events={[id]={title='Alt',startAt=NOW+600,kind='EVENT'}},signups={}}
+ guild.calendars[name]={sentAt=NOW,revision=1,events={[id]={title='Neu',startAt=NOW+600,kind='EVENT'}},signups={}}
+ assert(G.profiles()[name].professions[164] and G.profiles()[name].events[id].title=='Neu')
+ guild.policy={author='Bert Rose',revision=1,recipesRead=99,recipesWrite=1,calendarRead=99,calendarWrite=1,adminRead=0}
+ assert(next(G.profiles()[name].professions)==nil and next(G.profiles()[name].events)==nil)
+ guild.policy.recipesWrite=99;guild.policy.calendarWrite=99
+ assert(G.profiles()[name].professions[164] and G.profiles()[name].events[id])
+ `,{full:true});
 check('A forged leader policy from an ordinary member is ignored',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
  local p={professions={},events={},signups={},policy={revision=10,recipesRead=0,recipesWrite=0,calendarRead=0,calendarWrite=0,adminRead=99}}
@@ -780,6 +838,45 @@ check('A native send error does not advance recipe or workshop transfers',`
  C_ChatInfo.SendAddonMessage=function()attempts=attempts+1;error('Rejected packet')end
  assert(T.tick(false));assert(T.queues[T.catalogPrefix].index==1)
  CLOCK=CLOCK+1;C_ChatInfo.SendAddonMessage=send;assert(T.tick(false));assert(T.queues[T.catalogPrefix].index==2)
+ `,{full:true});
+check('Repeated guild queries do not restart an in-flight snapshot or postpone the next one',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();local G,T=S.Guild,S.Workshop
+ G.publish();local first=G.queue[1];G.sendAt=nil
+ G.schedule(5);local due=G.sendAt;local catalogDue=T.catalogAt
+ G.schedule(50);assert(G.sendAt==due and T.catalogAt==catalogDue)
+ T.ordersAt=nil;T.offersAt=nil;T.requestAt=nil;G.calendarAt=nil
+ CLOCK=due;G.tick(.2);assert(G.queue[1]==first and G.queueIndex==2 and G.sendAt==due)
+ `,{full:true});
+check('Stalled snapshots trigger bounded repair requests addressed only to their sender',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,T,W=S.Guild,S.Workshop,S.Wire
+ local sender='Bert Rose';W.receive(G.transfers,sender,'B:Token:2:181',CLOCK)
+ G.sendAt=nil;G.calendarAt=nil;T.requestAt=nil;T.ordersAt=nil;T.offersAt=nil;T.catalogAt=nil;T.categoryAt=nil
+ CLOCK=CLOCK+29;G.checkStalledTransfers(CLOCK);assert(#SENT==0)
+ CLOCK=CLOCK+10;assert(G.checkStalledTransfers(CLOCK));assert(#SENT==1 and SENT[1][2]=='Q:'..sender and SENT[1][3]=='GUILD')
+ CLOCK=CLOCK+10;assert(not G.checkStalledTransfers(CLOCK) and #SENT==1)
+ CLOCK=CLOCK+60;assert(G.checkStalledTransfers(CLOCK) and #SENT==2)
+ CLOCK=CLOCK+60;assert(not G.checkStalledTransfers(CLOCK) and #SENT==2)
+ G.message(G.prefix,'Q:Cara Rose','GUILD',sender);assert(not G.sendAt)
+ G.message(G.prefix,'Q:'..S.me,'GUILD',sender);assert(G.sendAt)
+ T.catalogAt=nil;G.message(T.catalogPrefix,'Q:Cara Rose','GUILD',sender);assert(not T.catalogAt)
+ G.message(T.catalogPrefix,'Q:'..S.me,'GUILD',sender);assert(T.catalogAt)
+ `,{full:true});
+check('Visible sync status distinguishes empty, completed and partial member data',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,T=S.Guild,S.Workshop
+ local guild=S.db.guilds[G.key]
+ guild.members['Bert Rose']={version='0.6.8',sentAt=NOW,receivedAt=NOW,professions={[164]={recipes={[100]={learned=true}}}}}
+ T.cache().catalogs['Bert Rose']={sentAt=NOW,entries={[100]={}}}
+ G.roster['Cara Rose'].online=true
+ G.transfers['Cara Rose']={started=CLOCK,lastProgress=CLOCK,got=2,count=5}
+ local report=G.syncReport();assert(report.online==2 and report.onlineProfiles==1 and report.catalogs==1)
+ assert(report.members[1].name=='Bert Rose' and report.members[1].recipes==1 and report.members[1].catalog==1)
+ assert(report.members[2].name=='Cara Rose' and report.members[2].profileProgress=='2/5')
+ S.UI.toggle();S.UI.select(8);local page=S.UI.pages[8]
+ assert(page.syncSummary:GetText():find('2 andere Mitglieder online',1,true))
+ assert(page.lastSyncDetails:find('2/5 Pakete empfangen',1,true))
+ S.UI.frame:Hide();local before=page.lastSyncDetails
+ CLOCK=CLOCK+2;G.transfers['Cara Rose'].got=3;S.frame.scripts.OnUpdate(nil,.25)
+ assert(page.lastSyncDetails==before)
  `,{full:true});
 check('Leaving the guild discards pending messages and old members',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.Guild.publish();assert(#S.Guild.queue>0)

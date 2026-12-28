@@ -65,7 +65,8 @@ function date(format,t)
 end
 function GetProfessions() return 1,nil,nil,nil,2 end
 function GetProfessionInfo(index) return index==1 and "Schmiedekunst" or "Kochkunst",1,300,300,0,0,index==1 and 164 or 185 end
-Enum={SendAddonMessageResult={Success=0,AddonMessageThrottle=3}}
+Enum={SendAddonMessageResult={Success=0,AddonMessageThrottle=3},GameRule={HardcoreRuleset=1,RPRuleset=2,PvPRuleset=3}}
+C_GameRules={IsGameRuleActive=function(rule)return false end}
 C_ChatInfo={RegisterAddonMessagePrefix=function() return 0 end,
     SendAddonMessage=function(prefix,message,channel) assert(#prefix<=16 and #message<=255);SENT[#SENT+1]={prefix,message,channel};return SEND_RESULT or 0 end}
 C_GuildInfo={GuildRoster=function() end}

@@ -1,3 +1,10 @@
+# 0.7.0 – Stabilisierung und Gildenabgleich (lokale Testversion)
+
+- Abgleichstatus je Mitglied in Einstellungen: Version, empfangene Berufe/Rezepte, Herstellungsdaten, Zeitpunkt und Fortschritt der laufenden Pakete.
+- Laufende Übertragungen werden durch weitere Anfragen nicht neu gestartet. Bei unterbrochenen Übertragungen erfolgen höchstens zwei gezielte Wiederholungsanfragen an den jeweiligen aktuellen Absender, mit zeitlichem Abstand. Das bestehende Datenformat bleibt kompatibel.
+- Die Normal-PvE-Adminausnahme verwendet die Spielregeln von Forever. Geänderte Rangrechte filtern bereits empfangene Rezept- und Kalenderdaten unmittelbar. Lokale Daten anderer Spielregeln werden getrennt gespeichert; vorhandene Daten bleiben im bisherigen Speicher für die zuerst erkannte Spielregel.
+- Die Herstellersuche verwendet einen bei Datenänderungen erneuerten Index während der UI-Nutzung. Rezeptangebote zeigen erkannte berufliche Fertigkeitsanforderungen und den Fertigkeitsstand möglicher Empfänger an.
+
 # 0.6.8 – Kalender-Tooltip und Gruppeneinladungen (lokale Testversion)
 
 - Beim Überfahren der Tagesfelder und der Termine in der Tagesliste zeigt der native Tooltip Terminname, Zeitpunkt, Belegung, Rollen und Teilnehmer einschließlich Reserve.

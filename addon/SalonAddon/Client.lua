@@ -18,8 +18,50 @@ function C.identity()
         name=first
         if first and surname and surname~="" and not first:find(" ",1,true) then name=first.." "..surname end
     end
-    local realm=C.call(GetRealmName) or C.call(GetNormalizedRealmName) or ""
+    local realm=C.call(GetRealmName)
+    if issecretvalue and issecretvalue(realm) or type(realm)~="string" or realm=="" then
+        realm=C.call(GetNormalizedRealmName)
+    end
+    if issecretvalue and issecretvalue(realm) or type(realm)~="string" then realm="" end
     return M.character(name),realm
+end
+
+-- Forever can return an empty realm name or a changing shard name. The actual
+-- game rules identify its shared world more reliably than the display name.
+function C.ruleset(realm)
+    local rules=Enum and Enum.GameRule
+    local active=C_GameRules and C_GameRules.IsGameRuleActive
+    if type(rules)=="table" and type(active)=="function" and (rules.HardcoreRuleset~=nil or rules.RPRuleset~=nil or rules.PvPRuleset~=nil) then
+        local function gameRule(key)
+            if rules[key]==nil then return false end
+            local value=C.call(active,rules[key])
+            if issecretvalue and issecretvalue(value) or type(value)~="boolean" then return nil end
+            return value
+        end
+        local hardcore,rp,pvp=gameRule("HardcoreRuleset"),gameRule("RPRuleset"),gameRule("PvPRuleset")
+        if hardcore==true then return "hardcore" end
+        if hardcore~=nil and rp~=nil and pvp~=nil then
+            if rp and pvp then return "rppvp" end
+            if rp then return "rp" end
+            if pvp then return "pvp" end
+            return "normal"
+        end
+    end
+    local name=type(realm)=="string" and realm:lower():gsub("[%s_%-]","") or ""
+    if name:find("hardcore",1,true) then return "hardcore" end
+    if name:match("rppvp%d*$") or name:match("roleplaypvp%d*$") then return "rppvp" end
+    if name:match("pvp%d*$") then return "pvp" end
+    if name:match("rp%d*$") or name:find("roleplay",1,true) then return "rp" end
+    if name:match("pve%d*$") or name=="normal" then return "normal" end
+end
+
+function C.storageScope(ruleset,realm)
+    local world=ruleset
+    if not world and type(realm)=="string" then
+        local name=realm:lower():gsub("[%s_%-]","")
+        if name~="" then world="realm:"..name end
+    end
+    if world then return tostring(C.call(GetCurrentRegion) or "EU").."@"..world end
 end
 
 -- Follow the native category ancestry when the client has category data.
@@ -181,6 +223,47 @@ end
 local recipeProfessions={[1]=165,[2]=197,[3]=202,[4]=164,[5]=185,[6]=171,[7]=129,[8]=333,[9]=356,[10]=755,[11]=773}
 local function readable(value)
     return not issecretvalue or not issecretvalue(value)
+end
+
+local professionNames={
+    [164]={"Schmiedekunst","Blacksmithing"},[165]={"Lederverarbeitung","Leatherworking"},
+    [171]={"Alchemie","Alchemy"},[182]={"Kräuterkunde","Herbalism"},[185]={"Kochkunst","Cooking"},
+    [186]={"Bergbau","Mining"},[197]={"Schneiderei","Tailoring"},[202]={"Ingenieurskunst","Engineering"},
+    [129]={"Erste Hilfe","First Aid"},[333]={"Verzauberkunst","Enchanting"},[356]={"Angeln","Fishing"},
+    [755]={"Juwelenschleifen","Jewelcrafting"},[773]={"Inschriftenkunde","Inscription"},
+}
+
+-- Only called for the selected recipe scroll while Salon is open. The native
+-- tooltip can establish the profession skill requirement; other prerequisites
+-- (such as reputation and specialization) cannot be inferred for a guildmate.
+function C.recipeRequirement(item)
+    if not item or not item.itemID then return nil end
+    local professionID=item.recipe and item.recipe.professionID or item.professionID
+    local key=tostring(item.itemID)..":"..tostring(professionID or 0)
+    C.recipeRequirements=C.recipeRequirements or {}
+    local now=GetTime();local cached=C.recipeRequirements[key]
+    if cached and (cached.value or now<cached.retryAt) then return cached.value end
+    local data=C.call(C_TooltipInfo and C_TooltipInfo.GetItemByID,item.itemID)
+    local result
+    local expected=professionNames[professionID] or {}
+    local lines=readable(data) and type(data)=="table" and data.lines or nil
+    if not readable(lines) or type(lines)~="table" then lines={} end
+    for _,line in ipairs(lines) do
+        local value=readable(line) and type(line)=="table" and line.leftText or nil
+        if readable(value) and type(value)=="string" then
+            value=value:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+            local name,rank=value:match("^Benötigt%s+(.+)%s+%((%d+)%)$")
+            if not name then name,rank=value:match("^Requires%s+(.+)%s+%((%d+)%)$") end
+            if name then
+                name=name:match("^%s*(.-)%s*$");rank=tonumber(rank)
+                local same=name==item.professionName or item.recipe and name==item.recipe.professionName
+                for _,alias in ipairs(expected) do if name==alias then same=true;break end end
+                if same and M.number(rank,1,10000) then result={name=name,rank=rank};break end
+            end
+        end
+    end
+    C.recipeRequirements[key]={value=result,retryAt=now+15}
+    return result
 end
 
 local function recipeSlot(bag,slot,rows,types)

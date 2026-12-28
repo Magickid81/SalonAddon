@@ -1,7 +1,9 @@
 local _,S=...
 local A={defaults={revision=0,recipesRead=99,recipesWrite=99,calendarRead=99,calendarWrite=99,adminRead=0}}
 S.Access=A
-function A.owner(name) return S.owners and S.owners[name or S.me]==true end
+function A.owner(name)
+    return S.ruleset==S.ownerRuleset and S.owners and S.owners[name or S.me]==true
+end
 function A.policy()
     local G=S.Guild
     local cached=G.key and S.db.guilds[G.key].policy

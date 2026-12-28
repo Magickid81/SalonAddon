@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.8 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.7.0 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -45,7 +45,7 @@ Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es w
 
 Taschen werden beim Öffnen des Salon-Fensters oder mit „Bestand prüfen“ eingelesen. Die persönliche Bank wird beim Bankbesuch in kleinen Paketen erfasst. Angezeigt wird der letzte vollständige Bankstand mit Zeitangabe. Berufsscans und native Kategorieabfragen sind auf ein geöffnetes Salon-Fenster beschränkt und werden in kurzen Paketen ausgeführt. Der gedrosselte Gildenaustausch läuft auch bei geschlossenem Salon-Fenster, solange WoW läuft. Er überträgt ausdrücklich veröffentlichte Rezeptangebote und deren Rücknahme; Empfänger speichern sie lokal. Falls beim Angebot niemand online ist, erfolgt die erste Übertragung bei gemeinsamer Onlinezeit.
 
-Neue Bestellungen und alle übermittelten Auftragsstatuswechsel werden durch eine rote Markierung mit der Anzahl ungelesener Aufträge am Minimap-Knopf angezeigt. Ein Klick öffnet den Reiter Aufträge und bestätigt die dort angezeigten Meldungen als gelesen. Die Markierung bleibt bis dahin auch nach einem Reload erhalten. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
+Neue Bestellungen und alle übermittelten Auftragsstatuswechsel werden durch eine rote Markierung mit der Anzahl ungelesener Aufträge am Minimap-Knopf angezeigt. Ein Klick öffnet den Reiter Aufträge und bestätigt die dort angezeigten Meldungen als gelesen. Die Markierung bleibt bis dahin auch nach einem Reload erhalten. Die Übertragung erfolgt über getrennte, unsichtbare Addon-Kanäle. Unter Einstellungen zeigt der Gildenabgleich einzelne Mitglieder, eingegangene Berufsprofile und Kataloge, Versionen und laufende Paketübertragungen an. Unterbrochene Übertragungen werden von aktuellen Clients mit begrenzten, gezielten Wiederholungsanfragen repariert. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
 
 ## Verzauberungen
 
@@ -59,7 +59,7 @@ Für Dungeons gelten die Instanzgröße plus zwei Reserveplätze, für Raids die
 
 Alle Gildenmitglieder mit Kalender-Leserecht sehen beim Login einen Bildschirmhinweis auf Raid- und Eventtermine, einmal am Vortag und einmal am Veranstaltungstag. Hinweise werden pro Charakter und Termin gespeichert.
 
-Die Gildenleitung und die beiden fest eingetragenen Projektadministratoren **Magickid Eisenbart** und **Magickid Waldhain** haben unabhängig vom Rang Zugriff auf alle Addonbereiche und die Rechtevergabe. Beide vom Nutzer genannten Charaktere gehören zu Normal PVE. Forever-Vor- und Nachnamen werden als vollständiger Charaktername behandelt; der Nachname ist kein Realm. Es wird keine Admin-Ausnahme für bloß „Magickid“ oder den ersten Installierenden erzeugt.
+Die Gildenleitung und die beiden fest eingetragenen Projektadministratoren **Magickid Eisenbart** und **Magickid Waldhain** haben unabhängig vom Rang Zugriff auf alle Addonbereiche und die Rechtevergabe. Beide vom Nutzer genannten Charaktere gehören zu Normal PvE. Die Admin-Ausnahme gilt nur bei dieser erkannten Spielregel. Lokale Daten anderer Spielregeln werden getrennt gespeichert; der bestehende Gildenschlüssel der übertragenen Nachrichten bleibt kompatibel. Forever-Vor- und Nachnamen werden als vollständiger Charaktername behandelt; der Nachname ist kein Realm. Es wird keine Admin-Ausnahme für bloß „Magickid“ oder den ersten Installierenden erzeugt.
 
 Für Gildenrezepte und Kalender gibt es jeweils Lese- und Schreibschwellen, dazu eine Leseschwelle für den Adminbereich. Der gewählte Rang und alle höheren Ränge erhalten das Recht. Schreibrechte setzen Leserechte voraus. Standard: alle Mitglieder dürfen Rezepte und Kalender lesen/schreiben; der Adminbereich ist zunächst der Gildenleitung und den festen Projektadmins vorbehalten. Die eigentlichen WoW-Gildenränge und -Berechtigungen werden nicht geändert.
 
@@ -79,7 +79,7 @@ Für einen gezielten manuellen Vorabtest die ZIP-Datei aus `artifacts/` in `Inte
 
 Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Materialrezepturen, ausdrücklich veröffentlichte Materialgesuche und Rezeptangebote, Herstellungsaufträge und eigene Auftragsbestätigungen, Berufskategorien, Kalendertermine, Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Persönliche Taschen-/Bankbestände, Gold, Chattexte, Ausrüstung und Zugangsdaten bleiben lokal. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert. Mitglieder brauchen zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
 
-Materialalternativen mit mehreren möglichen Gegenständen werden noch nicht ausgewertet. Fehlende Materialdaten werden angezeigt. Der Hersteller prüft die Materialliste vor der Annahme gegen seinen eigenen aktuellen Rezeptstand. Weiterführende Lern- und Herstellvoraussetzungen sowie die tatsächliche Postzustellung werden im Spiel geprüft.
+Materialalternativen mit mehreren möglichen Gegenständen werden noch nicht ausgewertet. Fehlende Materialdaten werden angezeigt. Der Hersteller prüft die Materialliste vor der Annahme gegen seinen eigenen aktuellen Rezeptstand. Beim ausgewählten Rezeptgegenstand liest das Addon die erkennbare berufliche Fertigkeitsanforderung aus dem Gegenstandstooltip und zeigt je möglichen Empfänger an, ob seine erfasste Fertigkeit ausreicht. Weitere Lern- und Herstellvoraussetzungen sowie die tatsächliche Postzustellung werden im Spiel geprüft.
 
 ## Entwicklung und Nachweise
 
@@ -89,7 +89,7 @@ npm test
 npm run build
 ```
 
-47 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+61 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 

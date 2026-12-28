@@ -171,23 +171,26 @@ local function recipePage(page)
 end
 
 local function settingsPage(page)
-    text(page,25,20,920,30,"Darstellung & Gildendaten",gold,22)
-    text(page,25,76,880,56,"Die Fensterhelligkeit verändert den Hintergrund. Schrift und Bedienelemente bleiben gut lesbar.",muted,14)
+    text(page,25,20,470,30,"Darstellung & Einstellungen",gold,22)
+    text(page,25,71,455,42,"Die Fensterhelligkeit verändert den Hintergrund.",muted,14)
     for i,value in ipairs({.025,.075,.15}) do
-        button(page,25+(i-1)*210,145,192,34,({"Dunkel","Mittel","Hell"})[i],function()
+        button(page,25+(i-1)*151,112,140,34,({"Dunkel","Mittel","Hell"})[i],function()
             S.db.settings.brightness=value;U.style()
         end)
     end
-    page.share=button(page,25,217,612,36,"",function()
+    page.share=button(page,25,170,455,36,"",function()
         S.db.settings.share=not S.db.settings.share
-        if S.db.settings.share then G.request() else G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={};G.calendarAt=nil;S.Workshop.context(G.key) end
+        if S.db.settings.share then G.request() else
+            G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={};G.calendarAt=nil
+            G.repairRequests={};G.repairAt=nil;S.Workshop.context(G.key)
+        end
         U.dirty=true
     end)
-    text(page,25,272,930,84,"Geteilt werden: Charaktername, Berufsdaten, Rezepte und Herstellmaterial, gemeldete Materialgesuche, Auftragsdaten, Kalendertermine und Anmeldungen. Der Austausch erfolgt unsichtbar innerhalb der Gilde. Persönliche Taschen- und Bankbestände, Gold und Chattexte bleiben lokal.",muted,14)
-    button(page,25,383,295,34,"Fensterposition zurücksetzen",function()
+    text(page,25,225,455,112,"Ausgetauscht werden Berufsrezepte, Materialgesuche, Aufträge, Termine und Anmeldungen. Persönliche Taschen-/Bankbestände, Gold, Chattexte und Ausrüstung bleiben lokal.",muted,14)
+    button(page,25,346,455,34,"Fensterposition zurücksetzen",function()
         S.db.settings.position=nil;U.frame:ClearAllPoints();U.frame:SetPoint("CENTER")
     end)
-    button(page,342,383,295,34,"Empfangene Gildendaten löschen",function()
+    button(page,25,390,455,34,"Empfangene Gildendaten löschen",function()
         if G.key then
             local guild=S.db.guilds[G.key];guild.members={};guild.calendars={}
             if guild.workshop then guild.workshop.catalogs={};guild.workshop.orders={};guild.workshop.categories={};guild.workshop.offers={} end
@@ -195,7 +198,39 @@ local function settingsPage(page)
         end
         S.status("Empfangene Daten dieser Gilde lokal gelöscht.");U.dirty=true
     end)
-    text(page,25,449,920,70,"Salon Addon "..S.version.." · WoW Forever\nÖffnen: Minimap-Knopf oder /salon · Keine sichtbaren Chatnachrichten.\nRezeptstände älter als sieben Tage werden als veraltet markiert.",muted,13)
+    local worlds={normal="Normal PvE",pvp="PvP",rp="RP",rppvp="RP-PvP",hardcore="Hardcore"}
+    text(page,25,456,455,70,"Salon Addon "..S.version.." · WoW Forever\nServer: "..(worlds[S.ruleset] or "Spielregeln unbekannt").."\nÖffnen: Minimap-Knopf oder /salon",muted,13)
+    text(page,530,20,466,30,"Gildenabgleich",gold,22)
+    button(page,530,65,466,34,"Gildendaten abgleichen",function() G.request() end)
+    page.syncSummary=text(page,530,115,466,60,"",white,13)
+    page.syncDetails=scrollText(page,530,185,450,345)
+end
+
+local function updateSettings(page)
+    page.share.label:SetText("Gildendatenaustausch: "..(S.db.settings.share and "AN" or "AUS"))
+    if not G.key then
+        page.syncSummary:SetText("Keine Gilde");page.syncDetails:set("");page.lastSyncSummary=nil;page.lastSyncDetails=nil;return
+    end
+    local report=G.syncReport()
+    local summary=report.online.." andere Mitglieder online · "..report.onlineProfiles.." mit Profildaten\n"
+        ..report.profiles.." gespeicherte Profile · "..report.catalogs.." Handwerkskataloge\n"
+        ..(not S.db.settings.share and "Datenaustausch pausiert" or report.outgoing>0 and (report.outgoing.." Datenpakete ausstehend")
+            or report.planned and "Abgleich vorbereitet" or "Kein eigener Versand ausstehend")
+    if page.lastSyncSummary~=summary then page.syncSummary:SetText(summary);page.lastSyncSummary=summary end
+    local lines={}
+    for _,member in ipairs(report.members) do
+        lines[#lines+1]=member.name..(member.online and " · online" or " · offline")..(member.version and (" · v"..member.version) or "")
+        if member.professions~=nil then lines[#lines+1]=member.professions.." Berufe · "..member.recipes.." Rezepte erfasst"
+        else lines[#lines+1]="Noch keine Berufsdaten empfangen" end
+        lines[#lines+1]=(member.catalog~=nil and member.catalog.." Herstellereinträge" or "Kein Handwerkskatalog")
+            ..(member.last>0 and " · "..stamp(member.last) or "")
+        if member.profileProgress then lines[#lines+1]="Berufsprofil: "..member.profileProgress.." Pakete empfangen" end
+        if member.catalogProgress then lines[#lines+1]="Handwerk: "..member.catalogProgress.." Pakete empfangen" end
+        if member.stalled then lines[#lines+1]="Übertragung stockt. Bei Bedarf erneut abgleichen." end
+        lines[#lines+1]=""
+    end
+    local details=#lines>0 and table.concat(lines,"\n") or "Keine anderen Online-Mitglieder oder gespeicherten Gildendaten vorhanden."
+    if page.lastSyncDetails~=details then page.syncDetails:set(details);page.lastSyncDetails=details end
 end
 
 function U.style()
@@ -233,6 +268,7 @@ function U.create()
     U.statusLabel=text(f,24,701,1010,23,"",muted,12)
     f:SetScript("OnShow",function() U.dirty=true;if S.ready then S.windowOpened() end end)
     f:SetScript("OnHide",function()
+        S.Workshop.invalidateCrafts()
         if U.editor then U.editor:Hide() end
         for _,page in ipairs(U.pages) do
             if page.search then page.search:ClearFocus() end
@@ -370,7 +406,7 @@ function U.update()
     elseif U.tab==6 then U.updateCalendar(page)
     elseif U.tab==7 then U.updateAdmin(page)
     elseif U.tab==8 then
-        page.share.label:SetText("Unsichtbarer Gildendatenaustausch: "..(S.db.settings.share and "AN" or "AUS"))
+        updateSettings(page)
     end
 end
 

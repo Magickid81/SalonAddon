@@ -276,6 +276,11 @@ function U.updateWorkshop(page)
                 lines[#lines+1]="Angeboten: "..date("%d.%m.%Y %H:%M",provider.publishedAt)..(time()-provider.publishedAt>M.STALE and " · alter Stand" or "")
             end
         end
+        local requirement,ownRank=T.offerEligibility(item)
+        if requirement then
+            lines[#lines+1]="";lines[#lines+1]="Benötigt: "..requirement.name.." "..requirement.rank
+            if ownRank then lines[#lines+1]="Deine Fertigkeit: "..ownRank..(ownRank>=requirement.rank and " · ausreichend" or " · noch zu niedrig") end
+        else lines[#lines+1]="Fertigkeitsanforderung noch nicht erfasst." end
         if item.recipe then
             local counts=item.counts
             lines[#lines+1]="";lines[#lines+1]="Dein Charakter: "..item.ownLabel
@@ -284,7 +289,10 @@ function U.updateWorkshop(page)
             if ownOffers then
                 lines[#lines+1]=""
                 lines[#lines+1]="Mögliche Empfänger:"
-                for _,p in ipairs(item.members) do lines[#lines+1]=p.name.." · "..p.rank.."/"..p.maximum.." · "..online(p.name) end
+                for _,p in ipairs(item.members) do
+                    local eligibility=p.skillReady==true and " · |cff63d78cFertigkeit erfüllt|r" or p.skillReady==false and (" · |cffffb050Noch "..(requirement.rank-p.rank).." Punkte|r") or ""
+                    lines[#lines+1]=p.name.." · "..p.rank.."/"..p.maximum.." · "..online(p.name)..eligibility
+                end
                 if #item.members==0 then lines[#lines+1]="Noch kein Empfänger mit nachgewiesen fehlendem Rezept." end
             end
         else

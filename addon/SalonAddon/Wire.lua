@@ -115,6 +115,7 @@ function W.decode(payload, guild, character, now)
         else return nil end
     end
     if not ended then return nil end
+    profile.recipeCount=recipeCount
     return profile
 end
 
@@ -177,7 +178,7 @@ end
 
 function W.receive(transfers, sender, message, now)
     for name, transfer in pairs(transfers) do
-        if now - transfer.started > 600 then transfers[name] = nil end
+        if now - (transfer.lastProgress or transfer.started) > 600 then transfers[name] = nil end
     end
     local token, count, bytes = message:match("^B:([%w]+):(%d+):(%d+)$")
     if token then
@@ -187,7 +188,7 @@ function W.receive(transfers, sender, message, now)
         if #token > 24 or not M.number(bytes,1,W.MAX_BYTES) or count ~= math.ceil(bytes/180)
             or count > W.MAX_CHUNKS or (active >= 80 and not previous)
             or (previous and now-previous.started<2) then return nil end
-        transfers[sender]={token=token,count=count,bytes=bytes,parts={},got=0,size=0,started=now}
+        transfers[sender]={token=token,count=count,bytes=bytes,parts={},got=0,size=0,started=now,lastProgress=now}
         return nil
     end
     local index, part
@@ -197,7 +198,7 @@ function W.receive(transfers, sender, message, now)
         or #part > 180 or transfer.parts[index] then return nil end
     local expected=index==transfer.count and transfer.bytes-(transfer.count-1)*180 or 180
     if #part~=expected then transfers[sender]=nil;return nil end
-    transfer.parts[index]=part;transfer.got=transfer.got+1;transfer.size=transfer.size+#part
+    transfer.parts[index]=part;transfer.got=transfer.got+1;transfer.size=transfer.size+#part;transfer.lastProgress=now
     if transfer.got==transfer.count then
         transfers[sender]=nil
         if transfer.size==transfer.bytes then return table.concat(transfer.parts) end

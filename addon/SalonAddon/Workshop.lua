@@ -36,7 +36,8 @@ local function parseMaterials(value)
 end
 
 function T.context(key)
-    T.queues={};T.transfers={};T.catalogAt=nil;T.ordersAt=nil;T.categoryAt=nil;T.offersAt=nil;T.requestAt=nil;T.requestTimes={}
+    T.invalidateCrafts()
+    T.queues={};T.transfers={};T.catalogAt=nil;T.ordersAt=nil;T.categoryAt=nil;T.offersAt=nil;T.requestAt=nil;T.requestTimes={};T.lastRequest=nil;T.repeatAt=nil
     T.categoryLookup=nil;T.categoryLookupAt=nil;T.categoryAttempts={}
     T.scheduleCategoryLookup()
     if not key then return end
@@ -63,12 +64,16 @@ function T.enabled() return G.key and S.db.settings.share and A.can("recipesWrit
 function T.scheduleCatalog(delay)
     if G.key then
         local at=GetTime()+(delay or 3)
-        T.catalogAt=at;T.categoryAt=at
+        T.catalogAt=math.min(T.catalogAt or at,at);T.categoryAt=math.min(T.categoryAt or at,at)
     end
     T.scheduleCategoryLookup()
 end
-function T.scheduleOrders(delay) if G.key then T.ordersAt=GetTime()+(delay or 1) end end
-function T.scheduleOffers(delay) if G.key then T.offersAt=GetTime()+(delay or 1) end end
+function T.scheduleOrders(delay)
+    if G.key then local at=GetTime()+(delay or 1);T.ordersAt=math.min(T.ordersAt or at,at) end
+end
+function T.scheduleOffers(delay)
+    if G.key then local at=GetTime()+(delay or 1);T.offersAt=math.min(T.offersAt or at,at) end
+end
 function T.changed()
     local own=T.own();own.revision=own.revision+1;T.scheduleOrders();S.refresh()
 end
@@ -105,7 +110,10 @@ local function addCategory(result,pid,id,path,stamp)
     if not byRecipe[id] or stamp>byRecipe[id].stamp then byRecipe[id]={path=path,stamp=stamp} end
 end
 
+function T.invalidateCrafts() T.craftIndex=nil end
+
 function T.invalidateCategories(localChanged)
+    T.invalidateCrafts()
     if localChanged then T.localCategories=nil end
     T.allCategories=nil
 end
@@ -212,27 +220,27 @@ function T.tickCategoryLookup()
     end
 end
 
-function T.findCrafts(query)
+local function craftIndex()
+    if T.craftIndex then return T.craftIndex end
     local grouped={}
-    local itemID=query:match("item:(%d+)")
-    local spellID=query:match("enchant:(%d+)") or query:match("spell:(%d+)")
-    local needle=query:lower()
     for name,catalog in pairs(T.catalogs()) do
-        for id,r in pairs(catalog) do
-            local match=r.output and (itemID and r.output==tonumber(itemID) or spellID and id==tonumber(spellID))
-            if r.output and not itemID and not spellID then
-                match=needle=="" or (r.name.." "..r.professionName):lower():find(needle,1,true)
-                    or C.itemName(r.output):lower():find(needle,1,true)
-            end
-            if match then
+        for id,recipe in pairs(catalog) do
+            if recipe.output then
                 local group=grouped[id]
-                if not group then group={id=id,name=r.name,output=r.output,professionID=r.professionID,professionName=r.professionName,crafters={}};grouped[id]=group end
-                group.crafters[#group.crafters+1]={name=name,recipe=r}
+                if not group then
+                    group={id=id,name=recipe.name,output=recipe.output,professionID=recipe.professionID,
+                        professionName=recipe.professionName,crafters={},searchNames={}}
+                    grouped[id]=group
+                end
+                group.crafters[#group.crafters+1]={name=name,recipe=recipe}
+                group.searchNames[recipe.name.." "..recipe.professionName]=true
             end
         end
     end
     local rows={}
     for _,group in pairs(grouped) do
+        local aliases={};for name in pairs(group.searchNames) do aliases[name:lower()]=true end
+        group.searchNames=aliases
         table.sort(group.crafters,function(a,b)
             local onlineA=G.roster[a.name] and G.roster[a.name].online==true
             local onlineB=G.roster[b.name] and G.roster[b.name].online==true
@@ -242,6 +250,27 @@ function T.findCrafts(query)
         rows[#rows+1]=group
     end
     table.sort(rows,function(a,b) return a.name<b.name end)
+    T.craftIndex=rows
+    return rows
+end
+
+function T.findCrafts(query)
+    local catalog=craftIndex()
+    local itemID=tonumber(query:match("item:(%d+)"))
+    local spellID=tonumber(query:match("enchant:(%d+)") or query:match("spell:(%d+)"))
+    local needle=query:lower();local rows={}
+    for _,group in ipairs(catalog) do
+        local match=needle=="" or itemID and group.output==itemID or spellID and group.id==spellID
+        if not match and not itemID and not spellID then
+            for name in pairs(group.searchNames) do if name:find(needle,1,true) then match=true;break end end
+            if not match then
+                local itemName=group.itemName or C.itemName(group.output)
+                if not itemName:find("Gegenstand #",1,true) then group.itemName=itemName end
+                match=itemName:lower():find(needle,1,true)~=nil
+            end
+        end
+        if match then rows[#rows+1]=group end
+    end
     return rows
 end
 
@@ -395,6 +424,21 @@ local function describeOffer(item,profiles,now)
     end
     table.sort(item.members,function(a,b) return a.name<b.name end)
     item.ownState,item.ownLabel=M.recipeStatus(r,profiles[S.me],now)
+end
+
+function T.offerEligibility(item)
+    local requirement=C.recipeRequirement(item)
+    if not requirement then return nil end
+    for _,member in ipairs(item.members or {}) do
+        member.skillReady=member.rank>=requirement.rank
+    end
+    table.sort(item.members or {},function(a,b)
+        if a.skillReady~=b.skillReady then return a.skillReady end
+        return a.name<b.name
+    end)
+    local professionID=item.recipe and item.recipe.professionID or item.professionID
+    local own=S.character.professions[professionID]
+    return requirement,own and own.rank or nil
 end
 
 function T.recipeOffers(query)
@@ -751,7 +795,10 @@ function T.decode(payload,sender,kind,now)
             p.replies[f[2]]={requester=f[3],state=f[4]}
         else return nil end
     end
-    if ended then return p end
+    if ended then
+        if kind=="C" then p.entryCount=count(p.entries) end
+        return p
+    end
 end
 
 function T.request()
@@ -771,9 +818,11 @@ function T.message(prefix,message,channel,sender)
     if not cache or not S.db.settings.share or channel~="GUILD" or not sender or sender==S.me or not G.roster[sender]
         or type(message)~="string" or #message>240 then return true end
     local kind=prefix==T.catalogPrefix and "C" or prefix==T.categoryPrefix and "K" or prefix==T.offerPrefix and "F" or "O"
-    if message=="Q" then
+    local query=G.queryKind(message)
+    if query==false then return true end
+    if query then
         if not A.can("recipesRead",sender) then return true end
-        local key=prefix..sender;local now=GetTime()
+        local key=prefix..query..sender;local now=GetTime()
         if not T.requestTimes[key] or now-T.requestTimes[key]>60 then
             T.requestTimes[key]=now
             if kind=="C" or kind=="K" then T.scheduleCatalog(5+math.random()*15) elseif kind=="F" then T.scheduleOffers(2+math.random()*4) else T.scheduleOrders(2+math.random()*4) end
@@ -787,8 +836,8 @@ function T.message(prefix,message,channel,sender)
         local profile=T.decode(payload,sender,kind,time());local collection=kind=="C" and cache.catalogs or kind=="K" and cache.categories or kind=="F" and cache.offers or cache.orders
         local before=collection[sender]
         if profile and (not before or profile.sentAt>=before.sentAt and (kind=="C" or kind=="K" or profile.revision>=before.revision)) then
-            collection[sender]=profile
-            if kind=="C" then T.scheduleCategoryLookup() elseif kind=="K" then T.invalidateCategories(false) end
+            collection[sender]=profile;G.clearRecovery(prefix,sender)
+            if kind=="C" then T.invalidateCrafts();T.scheduleCategoryLookup() elseif kind=="K" then T.invalidateCategories(false) end
             if kind=="O" and S.UI and S.UI.workshopNotify then
                 for id,order in pairs(profile.orders) do
                     local previous=before and before.orders[id]
