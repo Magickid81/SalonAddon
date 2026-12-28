@@ -46,7 +46,7 @@ Die Rangregeln steuern die normale Oberfläche und akzeptierte Änderungen. Sie 
 
 Vorgesehener Benutzerweg: **CurseForge**, dort ausdrücklich die Installation **WoW Forever** auswählen. Nach Freigabe des Projekts installieren Mitglieder Salon Addon einmal und aktualisieren es anschließend dort wie ihre anderen Addons. Kein eigenes Windows-Programm, kein Salon-Updater und keine geplante Hintergrundaufgabe sind erforderlich oder enthalten. Automatische Aktualisierung hängt von den CurseForge-Einstellungen ab und setzt eine laufende CurseForge-App voraus. Das Addon selbst lädt keine Programmdateien herunter.
 
-**CurseForge-Veröffentlichung steht noch aus.** Das vorbereitete Uploadmaterial liegt in `distribution/`. Ein angelegtes GitHub-Repository ist noch kein CurseForge-Projekt. Die CurseForge-Projekt-ID wird erst nach echter Projektanlage in die TOC eingetragen.
+Das CurseForge-Projekt hat die ID **1911120** ([Vorschau](https://www.curseforge.com/wow/addons/salonaddon/preview)). Die erste Veröffentlichung und Freigabe stehen aus. Das Uploadverfahren und die Paketinformationen sind in `distribution/CURSEFORGE.md` dokumentiert. GitHub Actions prüft den Paketbau und überträgt neu veröffentlichte GitHub-Releases zu CurseForge. Fehler können über [GitHub Issues](https://github.com/Magickid81/SalonAddon/issues) gemeldet werden.
 
 Für einen gezielten manuellen Vorabtest die ZIP-Datei aus `artifacts/` in `Interface/AddOns` entpacken. Es muss genau `Interface/AddOns/SalonAddon/SalonAddon.toc` entstehen. Nach Installation oder Update WoW neu starten. Vorhandene SavedVariables bleiben außerhalb des Addonordners erhalten. Installation und Testbetrieb im Spiel sind nicht durch die automatisierten Prüfungen nachgewiesen.
 
