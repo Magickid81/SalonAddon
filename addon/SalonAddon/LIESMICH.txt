@@ -1,4 +1,4 @@
-Salon Addon 0.6.7 - lokale Testversion für WoW Forever (16001)
+Salon Addon 0.6.8 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -41,6 +41,8 @@ Kalender: Tag auswählen und „Neu“ anklicken. Datum und Uhrzeit mit Tasten
 anpassen oder eingeben. Dungeon/Raid über die Namenssuche in der Instanzliste
 finden oder eigenes Event anlegen. Dungeons: 2 Reserveplätze; Raids: 5.
 Fünfer-Dungeons: 1 Tank, 1 Heiler und 3 Schaden. Reserve rückt nach.
+Kalendertermin mit der Maus überfahren, um Rollen und Teilnehmer zu sehen.
+„Teilnehmer einladen“ lädt bestätigte Online-Mitglieder in die Gruppe ein.
 Beim Login wird ein Raid-/Eventhinweis am Vortag und am Veranstaltungstag
 je einmal angezeigt (Kalender-Leserecht erforderlich).
 

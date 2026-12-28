@@ -536,6 +536,45 @@ check('Dungeon and raid events share the calendar, edits retain signups',`
  S.UI.openEventEditor(nil,S.Model.events(G.profiles(),NOW)[1]);assert(S.UI.deleteEventButton:IsShown())
  S.UI.openEventEditor({year=2027,month=1,day=15});assert(not S.UI.deleteEventButton:IsShown())
  assert(G.removeEvent(id));assert(not G.signup(id,'TANK'))`,{full:true});
+check('Calendar tooltips list roles and the invite button targets only confirmed online members',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
+ assert(G.createEvent('Burg Shadowfang',NOW+3600,'Treffpunkt','DUNGEON',33,5))
+ local id=next(G.own().events);assert(G.signup(id,'TANK'))
+ G.roster['Dora Rose']={rankIndex=1,online=true};G.roster['Eli Rose']={rankIndex=1,online=true}
+ local calendars=S.db.guilds[G.key].calendars
+ calendars['Bert Rose']={events={},signups={[id]='HEALER'},signupTimes={[id]=NOW+1},sentAt=NOW,revision=1}
+ calendars['Dora Rose']={events={},signups={[id]='DAMAGER'},signupTimes={[id]=NOW+2},sentAt=NOW,revision=1}
+ calendars['Cara Rose']={events={},signups={[id]='DAMAGER'},signupTimes={[id]=NOW+3},sentAt=NOW,revision=1}
+ calendars['Eli Rose']={events={},signups={[id]='HEALER'},signupTimes={[id]=NOW+4},sentAt=NOW,revision=1}
+ local tooltipLines={}
+ GameTooltip.SetText=function(_,value)tooltipLines={value}end
+ GameTooltip.AddLine=function(_,value)tooltipLines[#tooltipLines+1]=value end
+ local invites={};C_PartyInfo={CanInvite=function()return true end,InviteUnit=function(name)invites[#invites+1]=name end}
+ GetNumGroupMembers=function()return 2 end;UnitInParty=function(name)return name=='Dora Rose' end
+ S.UI.toggle();S.UI.select(6);local page=S.UI.pages[6]
+ local details;local originalSet=page.detail.set
+ page.detail.set=function(self,data)details=data;originalSet(self,data)end
+ S.UI.dirty=true;S.UI.update()
+ assert(details:find('Heiler (1/1): Bert Rose',1,true) and details:find('Reserve',1,true))
+ local dayButton;for _,b in ipairs(page.cells) do if b.day==page.day then dayButton=b end end
+ dayButton.scripts.OnEnter(dayButton);local tip=table.concat(tooltipLines,' ')
+ assert(tip:find('Burg Shadowfang',1,true) and tip:find('Heiler (1/1): Bert Rose',1,true) and tip:find('Eli Rose',1,true))
+ dayButton.scripts.OnLeave(dayButton);assert(not GameTooltip:IsShown())
+ page.eventRows[1].scripts.OnEnter(page.eventRows[1]);assert(table.concat(tooltipLines,' '):find('Bert Rose',1,true))
+ page.eventRows[1].scripts.OnLeave(page.eventRows[1]);assert(not GameTooltip:IsShown())
+ assert(page.invite:IsShown() and #invites==0)
+ page.invite.scripts.OnClick(page.invite);assert(#invites==1 and invites[1]=='Bert Rose')
+ C_PartyInfo.CanInvite=function()return false end;page.invite.scripts.OnClick(page.invite);assert(#invites==1)
+ C_PartyInfo.CanInvite=function()return true end;GetNumGroupMembers=function()return 5 end
+ page.invite.scripts.OnClick(page.invite);assert(#invites==1)
+ assert(G.createEvent('Gildenabend',NOW+7200,'','EVENT'));S.UI.update()
+ dayButton.scripts.OnEnter(dayButton);local multiple=table.concat(tooltipLines,' ')
+ assert(multiple:find('Burg Shadowfang',1,true) and multiple:find('Gildenabend',1,true))
+ dayButton.scripts.OnLeave(dayButton)
+ page.eventRows[2].scripts.OnEnter(page.eventRows[2]);local single=table.concat(tooltipLines,' ')
+ assert(single:find('Gildenabend',1,true) and not single:find('Burg Shadowfang',1,true))
+ `,{full:true});
+
 check('Opening the calendar and instance selector never invokes native LFG or map discovery',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  local nativeCalls=0

@@ -573,6 +573,51 @@ function U.openEventEditor(day,event)
     f:Show()
 end
 
+local calendarRoles={"TANK","HEALER","DAMAGER"}
+local function calendarEventLines(event)
+    local lines={event.title,M.kinds[event.kind].." · "..stamp(event.startAt),"Ersteller: "..event.owner}
+    if event.capacity then
+        lines[#lines+1]=event.mainCount.."/"..event.capacity.." Plätze · "..event.reserveCount.."/"..event.reserveLimit.." Reserve"
+    else lines[#lines+1]=event.mainCount.." angemeldet" end
+    local limits=event.kind=="DUNGEON" and event.capacity==5 and {TANK=1,HEALER=1,DAMAGER=3}
+    local names={TANK={},HEALER={},DAMAGER={}};local reserve,overflow={},{}
+    for _,signup in ipairs(event.signups) do
+        if signup.status=="main" then
+            local group=names[signup.role];group[#group+1]=signup.name
+        elseif signup.status=="reserve" then reserve[#reserve+1]=roleNames[signup.role].." · "..signup.name
+        elseif signup.status=="overflow" then overflow[#overflow+1]=roleNames[signup.role].." · "..signup.name end
+    end
+    for _,role in ipairs(calendarRoles) do
+        local group=names[role]
+        local count=tostring(#group)..(limits and "/"..limits[role] or "")
+        lines[#lines+1]=roleNames[role].." ("..count.."): "..(#group>0 and table.concat(group,", ") or "frei")
+    end
+    if #reserve>0 then
+        lines[#lines+1]="Reserve:"
+        for _,name in ipairs(reserve) do lines[#lines+1]=name end
+    end
+    if #overflow>0 then
+        lines[#lines+1]="Ohne Zusage:"
+        for _,name in ipairs(overflow) do lines[#lines+1]=name end
+    end
+    if event.note and event.note~="" then lines[#lines+1]="Hinweis: "..event.note end
+    return lines
+end
+
+-- Reuse each existing day/row button as its mouse target; no nested icon frames.
+local function calendarTooltip(widget,events)
+    if not events or #events==0 then return end
+    GameTooltip:SetOwner(widget,"ANCHOR_RIGHT")
+    GameTooltip:SetText(#events==1 and events[1].title or "Termine an diesem Tag")
+    for i=1,math.min(3,#events) do
+        local lines=calendarEventLines(events[i])
+        if #events>1 then GameTooltip:AddLine(lines[1],unpack(gold)) end
+        for n=2,#lines do GameTooltip:AddLine(lines[n],.93,.94,.97,true) end
+    end
+    if #events>3 then GameTooltip:AddLine("Weitere Termine: Tag anklicken",unpack(muted)) end
+    GameTooltip:Show()
+end
+
 function U.calendarPage(page)
     local today=date("*t",time());page.year=today.year;page.month=today.month;page.day=today.day;page.eventPage=1
     local function moveMonth(delta)
@@ -595,6 +640,12 @@ function U.calendarPage(page)
             if self.day then page.day=self.day;page.selected=nil;page.eventPage=1;U.dirty=true end
         end)
         b.label:SetJustifyH("LEFT");b.label:SetJustifyV("TOP");b.label:SetFont(STANDARD_TEXT_FONT,12)
+        b:SetScript("OnEnter",function(self)
+            self:SetBackdropBorderColor(unpack(gold));calendarTooltip(self,self.events)
+        end)
+        b:SetScript("OnLeave",function(self)
+            self:SetBackdropBorderColor(unpack(self.day==page.day and gold or {.20,.24,.31}));GameTooltip:Hide()
+        end)
         page.cells[i]=b
     end
     text(page,8,501,600,35,"Dungeon · Raid · Event  |  Alle Zeiten sind lokale PC-Zeit.\nTermine bleiben bis 24 Stunden nach Beginn sichtbar.",muted,12)
@@ -602,13 +653,26 @@ function U.calendarPage(page)
     page.eventRows={}
     for i=1,3 do
         local b=button(page,646,55+(i-1)*38,350,35,"",function(self) page.selected=self.event.id;U.dirty=true end)
-        b.label:SetJustifyH("LEFT");page.eventRows[i]=b
+        b.label:SetJustifyH("LEFT")
+        b:SetScript("OnEnter",function(self)
+            self:SetBackdropBorderColor(unpack(gold));if self.event then calendarTooltip(self,{self.event}) end
+        end)
+        b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(normalBorder));GameTooltip:Hide() end)
+        page.eventRows[i]=b
     end
     button(page,646,178,42,28,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
     page.eventCount=text(page,706,186,230,22,"",muted,12)
     button(page,954,178,42,28,">",function() page.eventPage=page.eventPage+1;U.dirty=true end)
-    page.detail=scrollText(page,646,222,330,215)
-    for i,role in ipairs({"TANK","HEALER","DAMAGER"}) do
+    page.detail=scrollText(page,646,222,330,188)
+    page.invite=button(page,646,417,350,28,"Teilnehmer einladen",function()
+        local _,notice=G.inviteEvent(page.selected);S.status(notice)
+    end)
+    page.invite:SetScript("OnEnter",function(self)
+        self:SetBackdropBorderColor(unpack(gold));GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText("Teilnehmer einladen");GameTooltip:AddLine("Alle bestätigten, online befindlichen Teilnehmer einladen. Reserveplätze bleiben frei.",.93,.94,.97,true);GameTooltip:Show()
+    end)
+    page.invite:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(normalBorder));GameTooltip:Hide() end)
+    for i,role in ipairs(calendarRoles) do
         button(page,646+(i-1)*119,450,112,30,roleNames[role],function()
             local _,notice=G.signup(page.selected,role);S.status(notice)
         end)
@@ -640,9 +704,10 @@ function U.updateCalendar(page)
     local days,offset=M.month(page.year,page.month)
     for i,b in ipairs(page.cells) do
         local day=i-offset;b.day=day>=1 and day<=days and day or nil
+        b.events=b.day and monthEvents[b.day] or nil
         b:SetShown(b.day~=nil)
         if b.day then
-            local events=monthEvents[day] or {}
+            local events=b.events or {}
             local count=#events
             local label=tostring(day)
             if count>0 then
@@ -659,33 +724,24 @@ function U.updateCalendar(page)
     local selected
     for _,event in ipairs(dayEvents) do if event.id==page.selected then selected=event end end
     if not selected and #dayEvents>0 then selected=dayEvents[1];page.selected=selected.id end
-    page.selectedEvent=selected;page.edit:SetShown(selected~=nil and selected.owner==S.me)
+    page.selectedEvent=selected
+    local ownSelected=selected~=nil and selected.owner==S.me
+    page.edit:SetShown(ownSelected);page.invite:SetShown(selected~=nil)
+    page.invite:SetEnabled(selected~=nil and selected.mainCount>0)
     for i,b in ipairs(page.eventRows) do
         local event=dayEvents[(page.eventPage-1)*3+i];b.event=event;b:SetShown(event~=nil)
         if event then
             b.label:SetText(calendarSymbol(event,18).."  "..date("%H:%M",event.startAt).." · "..event.title)
         end
     end
-    if not selected then page.detail:set("Kein Termin an diesem Tag.\n\nMit „Neu“ einen Dungeon, Raid oder ein anderes Gildenevent eintragen. Im Kalender einen Tag auswählen, um dessen Termine zu sehen.");return end
-    local lines={selected.title,M.kinds[selected.kind].." · "..stamp(selected.startAt),"Ersteller: "..selected.owner,selected.note,""}
-    if selected.capacity then
-        lines[#lines+1]=selected.mainCount.."/"..selected.capacity.." Plätze · "..selected.reserveCount.."/"..selected.reserveLimit.." Reserve"
-        if selected.kind=="DUNGEON" and selected.capacity==5 then
-            local r=selected.roleCounts
-            lines[#lines+1]="Tank "..r.TANK.."/1 · Heiler "..r.HEALER.."/1 · Schaden "..r.DAMAGER.."/3"
-        end
-    else lines[#lines+1]=selected.mainCount.." angemeldet" end
-    for _,state in ipairs({{"main","Teilnehmer"},{"reserve","Reserve"},{"overflow","Ohne Zusage"}}) do
-        local added=false
-        for _,signup in ipairs(selected.signups) do
-            if signup.status==state[1] then
-                if not added then lines[#lines+1]="";lines[#lines+1]=state[2]..":";added=true end
-                lines[#lines+1]=roleNames[signup.role].." · "..signup.name
-            end
-        end
+    if not selected then
+        page.detailEventID=nil;C.call(page.detail.scroll.SetVerticalScroll,page.detail.scroll,0)
+        page.detail:set("Kein Termin an diesem Tag.\n\nMit „Neu“ einen Dungeon, Raid oder ein anderes Gildenevent eintragen. Im Kalender einen Tag auswählen, um dessen Termine zu sehen.");return
     end
-    lines[#lines+1]="";lines[#lines+1]="Zum Löschen eines eigenen Termins „Bearbeiten“ öffnen."
-    page.detail:set(table.concat(lines,"\n"))
+    page.detail:set(table.concat(calendarEventLines(selected),"\n"))
+    if page.detailEventID~=selected.id then
+        page.detailEventID=selected.id;C.call(page.detail.scroll.SetVerticalScroll,page.detail.scroll,0)
+    end
 end
 
 function U.calendarWarning(event,phase)

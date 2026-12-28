@@ -325,6 +325,42 @@ function G.signup(id,role)
     return false,"Anmeldung konnte nicht zugeordnet werden."
 end
 
+function G.inviteEvent(id)
+    if not G.key or not S.Access.can("calendarRead") then return false,"Kein Leserecht für Kalendertermine." end
+    local selected
+    for _,event in ipairs(M.events(G.profiles(),time())) do if event.id==id then selected=event;break end end
+    if not selected then return false,"Zuerst einen aktuellen Gildentermin auswählen." end
+    local party=C_PartyInfo or {}
+    local invite=party.InviteUnit or InviteUnit
+    if type(invite)~="function" then return false,"Gruppeneinladungen sind auf diesem Client nicht verfügbar." end
+    if C.call(party.CanInvite)==false then return false,"Du hast gerade kein Einladungsrecht in deiner Gruppe." end
+    local category=LE_PARTY_CATEGORY_HOME or 1
+    local occupied=math.max(1,C.call(GetNumGroupMembers,category) or 0)
+    local free=math.max(0,(selected.capacity or 40)-occupied)
+    local requested,offline,already,blocked=0,0,0,0
+    for _,signup in ipairs(selected.signups) do
+        if signup.status=="main" and signup.name~=S.me then
+            local name=signup.name;local member=G.roster[name]
+            local raidIndex=C.call(UnitInRaid,name)
+            if C.call(UnitInParty,name)==true or raidIndex==true or type(raidIndex)=="number" and raidIndex>0 then
+                already=already+1
+            elseif not member or not member.online then offline=offline+1
+            elseif requested>=free or C.call(party.CanInvite)==false then blocked=blocked+1
+            else
+                -- InviteUnit is a player-requested native action. WoW handles
+                -- any confirmation required to turn a party into a raid.
+                local ok,result=pcall(invite,name)
+                if ok and result~=false then requested=requested+1 else blocked=blocked+1 end
+            end
+        end
+    end
+    local notice=requested.." Einladungen ausgelöst"
+    if already>0 then notice=notice.." · "..already.." bereits in Gruppe" end
+    if offline>0 then notice=notice.." · "..offline.." offline" end
+    if blocked>0 then notice=notice.." · "..blocked.." derzeit nicht einladbar" end
+    return requested>0,notice..". Reserve bleibt unberücksichtigt."
+end
+
 function G.reconcileSignups()
     local own=G.own()
     if not next(own.signups) then return end

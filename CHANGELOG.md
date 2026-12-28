@@ -1,3 +1,9 @@
+# 0.6.8 – Kalender-Tooltip und Gruppeneinladungen (lokale Testversion)
+
+- Beim Überfahren der Tagesfelder und der Termine in der Tagesliste zeigt der native Tooltip Terminname, Zeitpunkt, Belegung, Rollen und Teilnehmer einschließlich Reserve.
+- Die Terminansicht ordnet Teilnehmer übersichtlich nach Tank, Heiler und Schaden. Der Name des Heilers bleibt in der kompakten Übersicht sichtbar.
+- Die Schaltfläche „Teilnehmer einladen“ löst native Gruppeneinladungen für bestätigte Online-Mitglieder aus und berücksichtigt die Gruppengröße.
+
 # 0.6.7 – Auftragsmeldungen an der Minimap (lokale Testversion)
 
 - Alle Auftragsstatuswechsel einschließlich Annahme, Ablehnung, Materialversand und -erhalt, Herstellung, Rückversand, Warenerhalt und Stornierung markieren den Minimap-Knopf des jeweils anderen Beteiligten. Die bisherigen Auftrags-Popups entfallen.
