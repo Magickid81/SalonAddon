@@ -2,7 +2,7 @@
 
 ## Verbindlicher Umfang
 
-WoW Forever, eigenständiges Gildenaddon namens Salon Addon. Keine Gildenbank. Gewünscht sind Berufe/Materialien, Ausrüstungsvergleich, Startkacheln und Helligkeit, Gildenrezeptkenntnisse/Bedarf, Kalender für Dungeons/Raids/Events, Rollen-Anmeldungen, rangbasierte Lese-/Schreibrechte und Inaktivitätsübersicht. Keine sichtbaren Chatnachrichten. Das vom Nutzer bereitgestellte Gildenlogo verwenden.
+WoW Forever, eigenständiges Gildenaddon namens Salon Addon. Keine Gildenbank. Der Nutzer hat nach dem ersten Spieltest die Handwerksbörse mit Rezeptvermittlung, Materialbedarf zum Skillen und Herstellungsbestellungen verlangt. Den Ausrüstungsvergleich hat er ausdrücklich als überflüssig bewertet; sein Reiter wurde durch Aufträge ersetzt. Itemicons mit nativen Tooltips und klar lesbare Mengenbeschriftungen sind erforderlich. Weiterhin gewünscht: Startkacheln und Helligkeit, Kalender für Dungeons/Raids/Events, Rollen-Anmeldungen, rangbasierte Lese-/Schreibrechte und Inaktivitätsübersicht. Keine sichtbaren Chatnachrichten. Das vom Nutzer bereitgestellte Gildenlogo verwenden.
 
 **Magickid Eisenbart** und **Magickid Waldhain** sind vollständige Forever-Charakternamen mit Vor-/Nachnamen, beide Normal PVE. Eisenbart/Waldhain sind keine Realms. Beide sind fest eingetragene Projektadmins unabhängig vom Rang.
 

@@ -62,29 +62,6 @@ function M.materials(reagents, quantity, counter)
     return rows, missing, unknown
 end
 
-M.slots = {
-    INVTYPE_HEAD={1}, INVTYPE_NECK={2}, INVTYPE_SHOULDER={3}, INVTYPE_BODY={4},
-    INVTYPE_CHEST={5}, INVTYPE_ROBE={5}, INVTYPE_WAIST={6}, INVTYPE_LEGS={7},
-    INVTYPE_FEET={8}, INVTYPE_WRIST={9}, INVTYPE_HAND={10}, INVTYPE_FINGER={11,12},
-    INVTYPE_TRINKET={13,14}, INVTYPE_CLOAK={15}, INVTYPE_WEAPON={16,17},
-    INVTYPE_2HWEAPON={16}, INVTYPE_WEAPONMAINHAND={16}, INVTYPE_WEAPONOFFHAND={17},
-    INVTYPE_SHIELD={17}, INVTYPE_HOLDABLE={17}, INVTYPE_RANGED={18},
-    INVTYPE_RANGEDRIGHT={18}, INVTYPE_THROWN={18}, INVTYPE_RELIC={18}, INVTYPE_TABARD={19},
-}
-
-function M.compare(candidate, worn)
-    if not candidate or not worn or not candidate.stats or not worn.stats then return nil end
-    local keys, result = {}, {}
-    for key in pairs(candidate.stats) do keys[key] = true end
-    for key in pairs(worn.stats) do keys[key] = true end
-    for key in pairs(keys) do
-        local delta = (candidate.stats[key] or 0) - (worn.stats[key] or 0)
-        if delta ~= 0 then result[#result + 1] = {key = key, delta = delta} end
-    end
-    table.sort(result, function(a,b) return a.key < b.key end)
-    return result
-end
-
 function M.catalog(profiles)
     local recipes = {}
     for _, profile in pairs(profiles) do

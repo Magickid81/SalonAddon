@@ -2,7 +2,7 @@
 CLOCK=100;NOW=1800000000;FRAME_COUNT=0;SENT={};SlashCmdList={};UISpecialFrames={}
 STANDARD_TEXT_FONT="Fonts\\FRIZQT__.TTF"
 local methods={}
-for _,name in ipairs({"SetJustifyH","SetJustifyV","SetFont","SetTextColor","SetBackdropColor","SetBackdropBorderColor","SetBackdrop","SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","RegisterForDrag","StartMoving","StopMovingOrSizing","SetAutoFocus","SetMaxLetters","SetNumeric","SetOwner","SetHyperlink","AddLine"}) do methods[name]=function() end end
+for _,name in ipairs({"SetJustifyH","SetJustifyV","SetFont","SetTextColor","SetBackdropColor","SetBackdropBorderColor","SetBackdrop","SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","RegisterForDrag","StartMoving","StopMovingOrSizing","SetAutoFocus","SetMaxLetters","SetNumeric","SetOwner","SetHyperlink","AddLine","SetAllPoints"}) do methods[name]=function() end end
 function methods:SetPoint(...) self.point={...} end
 function methods:GetPoint() return unpack(self.point) end
 function methods:ClearAllPoints() self.point=nil end
@@ -72,8 +72,9 @@ C_TradeSkillUI={IsTradeSkillReady=function() return true end,IsTradeSkillLinked=
     GetAllRecipeIDs=function() return {100,101} end,
     GetRecipeInfo=function(id) return {name=id==100 and "Testschwert" or "Testhelm",learned=id==100} end,
     GetRecipeItemLink=function(id) return "item:"..(id+1000) end,
-    GetRecipeSchematic=function() return {reagentSlotSchematics={{required=true,quantityRequired=3,reagents={{itemID=200}}}}} end}
+    GetRecipeSchematic=function(id) return {outputItemID=id+1000,quantityMin=1,quantityMax=1,reagentSlotSchematics={{required=true,quantityRequired=3,reagents={{itemID=200}}}}} end}
 C_Item={GetItemInfo=function(link) return "Testgegenstand",tostring(link),2,60,55,"Waffe","Schwert",1,"INVTYPE_WEAPON" end,
+    GetItemIconByID=function(id) return id+10000 end,
     GetItemStats=function(link) return {ITEM_MOD_STRENGTH_SHORT=link=="item:900" and 3 or 8} end,
     GetItemCount=function(_,bank) return bank and 9 or 2 end,RequestLoadItemDataByID=function() end}
 function GetInventoryItemLink(_,slot) if slot==16 then return "item:900" end end

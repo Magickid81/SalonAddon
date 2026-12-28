@@ -5,7 +5,7 @@ S.frame=frame
 function S.status(message)
     S.notice=message;U.dirty=true
 end
-function S.refresh() U.dirty=true end
+function S.refresh() U.dirty=true;U.badgeDirty=true end
 function S.scan()
     C.refreshProfessions(S.character)
     local ok,message=C.scan(S.character,time());S.status(message)
@@ -30,6 +30,7 @@ local function login()
     local registration=C.call(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix,G.prefix)
     G.registered=registration==true or registration==0 or registration==1
     C.refreshProfessions(S.character);G.context();U.minimap()
+    S.Workshop.login()
     C.call(C_GuildInfo and C_GuildInfo.GuildRoster)
     S.ready=true;G.schedule(5+math.random()*30)
     SlashCmdList.SALONADDON=function() U.toggle() end

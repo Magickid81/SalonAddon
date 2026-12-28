@@ -34,11 +34,6 @@ check('Item IDs cannot be confused with spell IDs',`
  assert(S.Model.matches(r,'100'));assert(S.Model.matches(r,'Rose Schmied'))
  assert(S.Model.matches(r,'|Henchant:100|h[Test]|h'))
  assert(not S.Model.matches(r,'|Hitem:100|h[Rezept]|h'))`);
-check('Comparison includes removed stats and dual equipment slots',`
- local changes=S.Model.compare({stats={STR=8}},{stats={STR=3,INT=5}})
- assert(#changes==2 and changes[1].delta==-5 and changes[2].delta==5)
- assert(#S.Model.slots.INVTYPE_FINGER==2 and #S.Model.slots.INVTYPE_WEAPON==2)
- assert(S.Model.compare({},nil)==nil)`);
 check('Snapshot roundtrip keeps known/unknown flags and event categories',profile+`
  p.events['Anna Rose:1:1']={title='Gildenraid',startAt=1000200,note='Bitte pünktlich',kind='RAID'}
  p.signups['Anna Rose:1:1']='HEALER'
@@ -102,12 +97,79 @@ check('Real UI lifecycle builds all eight tabs, updates without frame leaks',`
  for i=1,25 do S.UI.dirty=true;S.UI.update() end
  assert(FRAME_COUNT==before)
  assert(S.UI.frame:IsShown());SlashCmdList.SALONADDON();assert(not S.UI.frame:IsShown())`,{full:true});
-check('UI shows materials, equipment and guild member states',`
+check('UI shows workshop, orders and guild member states',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.scan();S.UI.toggle()
  S.UI.select(2);S.UI.pages[2].selected=100;S.UI.dirty=true;S.UI.update()
  S.UI.select(3);S.UI.pages[3].selected=100;S.UI.dirty=true;S.UI.update()
  S.UI.select(4);S.UI.pages[4].selected=100;S.UI.dirty=true;S.UI.update()
  assert(S.UI.pages[4].memberCount:GetText():find('3 Charaktere',1,true))`,{full:true});
+
+check('Workshop quotes requested item quantities, merges duplicate reagents, and exposes item tooltip',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ C_TradeSkillUI.GetRecipeSchematic=function(id) return {outputItemID=id+1000,quantityMin=2,quantityMax=3,
+   reagentSlotSchematics={{required=true,quantityRequired=3,reagents={{itemID=200}}},{required=true,quantityRequired=1,reagents={{itemID=200}}}}} end
+ assert(S.scan());local T=S.Workshop;local recipe=T.localCatalog()[100]
+ local quote=T.quote(recipe,5);assert(quote.crafts==3 and quote.min==6 and quote.max==9 and #quote.materials==1 and quote.materials[1].count==12)
+ S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
+ assert(page.product.itemIcon.itemID==1100 and page.materials.rows[1].itemIcon.itemID==200)
+ assert(page.quantity.hint:GetText()=='Gewünschte Stückzahl' and page.quantity.hint:GetWidth()>=200)
+ GameTooltip.SetHyperlink=function(self,link) self.link=link end
+ page.materials.rows[1].itemIcon.scripts.OnEnter(page.materials.rows[1].itemIcon)
+ assert(GameTooltip.link=='item:200')
+ S.UI.select(3);assert(S.UI.tabs[3].label:GetText()=='Aufträge')`,{full:true});
+
+check('Material needs distinguish skill-up suggestions and confirmed shortages',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ C_TradeSkillUI.GetBaseProfessionInfo=function()return {professionID=164,professionName='Schmiedekunst',skillLevel=299,maxSkillLevel=300} end
+ C_TradeSkillUI.GetRecipeInfo=function(id)return {name='Skillrezept',learned=id==100,canSkillUp=true} end
+ S.scan();local T=S.Workshop
+ local rows=T.materialNeeds('item:200');assert(#rows==1 and rows[1].people[S.me].amount==nil and #rows[1].people[S.me].examples==1)
+ assert(not T.skillPlan(100,5)) -- unknown bank, no false claim of shortage
+ S.character.lastBank=NOW;assert(T.skillPlan(100,5))
+ assert(T.own().needs[200].amount==6) -- 15 needed, 9 personal inventory
+ rows=T.materialNeeds('item:200');assert(rows[1].people[S.me].amount==6)
+ assert(T.setNeed(200,20,'Runenstoff zum Skillen'));assert(T.setNeed(200,0,''));assert(T.own().needs[200]==nil)`,{full:true});
+
+check('Two isolated player stores exchange an order through the complete workflow',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T,G,W=S.Workshop,S.Guild,S.Wire;local key=G.key
+ local function player(name)
+   S.me=name;S.db={settings={share=true,brightness=.025},guilds={[key]={members={}}}}
+   S.character={professions={},guildData={[key]={events={},signups={}}}}
+   T.context(key);return {db=S.db,character=S.character,name=name}
+ end
+ local function use(p) S.db=p.db;S.character=p.character;S.me=p.name;T.context(key) end
+ local requester=player('Anna Rose');local crafter=player('Bert Rose');assert(S.scan())
+ local function deliver(payload,sender,receiver,prefix,token)
+   use(receiver);for _,part in ipairs(W.chunks(payload,token)) do assert(T.message(prefix,part,'GUILD',sender.name)) end
+ end
+ local function send(sender,receiver,kind,token)
+   use(sender);local payload=T.encode(kind,NOW);deliver(payload,sender,receiver,kind=='C' and T.catalogPrefix or T.orderPrefix,token)
+ end
+ send(crafter,requester,'C','Catalog1')
+ assert(#T.findCrafts('Testschwert')==1 and T.findCrafts('item:1100')[1].crafters[1].name=='Bert Rose')
+ assert(T.order(100,'Bert Rose',4));local id=next(T.own().orders)
+ assert(T.own().orders[id].materials[1].count==12 and not T.transition(id,'MATERIALS_SENT'))
+ send(requester,crafter,'O','Order1');assert(T.orders()[1].incoming and S.UI.orderNotice:IsShown())
+ assert(not T.transition(id,'CRAFTED'));assert(T.transition(id,'ACCEPTED'))
+ send(crafter,requester,'O','Reply1');assert(T.orders()[1].state=='ACCEPTED')
+ assert(T.transition(id,'MATERIALS_SENT'));assert(not T.transition(id,'CANCELLED'))
+ send(requester,crafter,'O','Order2');assert(T.orders()[1].state=='MATERIALS_SENT')
+ assert(T.transition(id,'MATERIALS_RECEIVED'));assert(T.transition(id,'CRAFTED'));assert(T.transition(id,'SHIPPED'))
+ send(crafter,requester,'O','Reply2');assert(T.orders()[1].state=='SHIPPED')
+ assert(T.transition(id,'RECEIVED'));send(requester,crafter,'O','Order3');assert(T.orders()[1].state=='RECEIVED')
+ use(requester);assert(T.transition(id,'ARCHIVE'));assert(#T.orders()==0)`,{full:true});
+
+check('Workshop rejects stale makers, malformed payloads, and unauthorized state changes',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.scan();local T,G,W=S.Workshop,S.Guild,S.Wire
+ local r=T.localCatalog()[100];r.scannedAt=NOW-8*86400
+ T.cache().catalogs['Bert Rose']={entries={[100]=r}}
+ assert(not T.order(100,'Bert Rose',2))
+ r.scannedAt=NOW;assert(T.order(100,'Bert Rose',2));local id=next(T.own().orders)
+ assert(not T.transition(id,'SHIPPED'));assert(T.transition(id,'CANCELLED'))
+ local payload=T.encode('O',NOW);assert(T.decode(payload,S.me,'O',NOW))
+ assert(not T.decode(payload,'Bert Rose','O',NOW));assert(not T.decode(payload:sub(1,-2),S.me,'O',NOW))
+ S.db.guilds[G.key].policy={author='Bert Rose',revision=1,recipesRead=99,recipesWrite=1,calendarRead=99,calendarWrite=99,adminRead=0}
+ assert(not T.setNeed(200,20,'Test'));assert(not T.order(100,'Bert Rose',2))`,{full:true});
 check('Own profession scans do not mistake linked recipes for player knowledge',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.scan())
  local old=S.character.professions[164]

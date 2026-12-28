@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.1.0 ist eine **Vorabversion ohne Spielabnahme**. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.2.0 erweitert das Addon um eine Handwerksbörse. Die Spielabnahme dieser Vorabversion steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -9,8 +9,8 @@ Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/sal
 | Registerkarte | Funktionen |
 | --- | --- |
 | Start | Gildenlogo, Funktionskacheln und eigener Erfassungsstand |
-| Berufe & Material | Berufs-Dropdown, Namens-/ID-Suche, Rezeptauswahl, Anzahl der Herstellungen, persönliche Taschen-/Bankmengen, farbige Verfügbarkeits- und Fehlmengenanzeige |
-| Vergleichen | Herstellbares Produkt gegen getragene Ausrüstung, Stufen und Grundwertdifferenzen, beide Ring-/Schmuck-/Waffenplätze, Tooltips |
+| Berufe & Material | Hersteller suchen, Rezepte anbieten, Materialgesuche einsehen und melden, Skillplan mit persönlichem Materialbestand, Itemicons und Tooltips |
+| Aufträge | Bestellungen annehmen oder ablehnen, Materialversand, Herstellung, Rücksendung und Erhalt bestätigen |
 | Gildenrezepte | Wer kennt ein Rezept, wem fehlt es, wer hat keine oder alte Daten? Auch zuletzt empfangene Offline-Stände |
 | Dungeons | Termine der Kategorie Dungeon und Rollen-Anmeldungen |
 | Kalender | Monatsansicht ab Montag, Kategorien Dungeon/Raid/Event, eigene Termine anlegen/bearbeiten/löschen, Rollen-Anmeldung und Abmeldung |
@@ -29,6 +29,16 @@ Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/sal
 Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es wird keine vollständige Gegenstand-zu-Rezept-Datenbank mitgeliefert. Nicht erfasste Rezepte können deshalb nicht durch eine beliebige Rezeptrolle automatisch eindeutig erkannt werden.
 
 **Kennt das Rezept** beruht auf ausdrücklich gelesenen Kenntnissen des betreffenden Charakters. **Fehlt – möglicher Bedarf** beruht auf ausdrücklich gelesenen unbekannten Rezepten. Das bedeutet noch nicht, dass der Charakter alle Lernvoraussetzungen erfüllt: Ruf, Spezialisierung, Stufe und andere Einschränkungen müssen zusätzlich geprüft werden. Fehlende Daten werden niemals als „kennt es nicht“ ausgelegt. Berufsscans älter als sieben Tage sind veraltet. Ein Berufswechsel oder veränderte Fertigkeitsstufen verlangen einen neuen Scan.
+
+## Handwerksbörse und Aufträge
+
+- **Herstellen lassen:** Produktname oder Gegenstandslink suchen, Hersteller auswählen, gewünschte Stückzahl eingeben. Die Materialliste errechnet sich aus der vom Hersteller erfassten Rezeptur und der minimalen Ausgabemenge pro Herstellung. Bei variabler Ausgabe wird die mögliche Spannweite angezeigt. Wenn Materialdaten oder Ausgabe unbekannt sind, ist eine Bestellung gesperrt.
+- **Rezepte anbieten:** Rezeptname oder Rezeptgegenstand suchen. Die Liste zeigt Gildencharaktere, denen das Rezept gemäß aktuellem Berufsscan ausdrücklich fehlt. Die Zusatzvoraussetzungen für das Lernen sind weiterhin zu prüfen.
+- **Materialbedarf:** Gegenstandsname, Item-ID oder Gegenstandslink suchen. Explizite Gesuche mit Menge und möglicher Bedarf aus Rezepten, die noch Fertigkeitspunkte bringen können, werden separat dargestellt. Mit Menge 0 lässt sich ein eigenes Gesuch löschen.
+- **Beruf skillen:** eigenes Skill-Rezept und Anzahl der geplanten Herstellungen auswählen. Die tatsächlichen Fehlmengen lassen sich als Gesuche übernehmen. Bei unklarer Bankmenge zuerst Bank öffnen oder ein manuelles Gesuch erstellen. Gesuche nach Erhalt überprüfen oder entfernen.
+- **Aufträge:** Auftraggeber bestellt, der Hersteller nimmt an. Auftraggeber verschickt Material und bestätigt den Versand. Hersteller bestätigt Erhalt, Herstellung und Rücksendung. Auftraggeber bestätigt abschließend den Erhalt. Die tatsächliche WoW-Post bzw. der Handel wird vom Spieler durchgeführt. Das Addon zeigt Empfänger, benötigte Mengen und Auftragsstatus und löst keine automatischen Post- oder Herstellungsvorgänge aus.
+
+Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein kleines Addonfenster angekündigt; der Reiter Aufträge und der Minimap-Knopf zeigen offene neue Aufträge. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
 
 ## Kalender und Berechtigungen
 
@@ -52,9 +62,9 @@ Für einen gezielten manuellen Vorabtest die ZIP-Datei aus `artifacts/` in `Inte
 
 ## Daten und Grenzen
 
-Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Kalendertermine, eigene Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Es werden weder persönliche Taschen-/Bankbestände noch Gold, Chattexte, Ausrüstung oder Zugangsdaten übertragen. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert und nicht stellvertretend für andere Charaktere veröffentlicht. Mitglieder brauchen daher zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
+Der unsichtbare Gildenaustausch enthält Charaktername, Beruf mit Fertigkeit und Scanzeit, erfasste Rezeptkenntnisse und Produkt-ID, Materialrezepturen, ausdrücklich veröffentlichte Materialgesuche, Herstellungsaufträge und eigene Auftragsbestätigungen, Kalendertermine, Rollen-Anmeldungen, Addon-Version sowie autorisierte Rangkonfiguration. Persönliche Taschen-/Bankbestände, Gold, Chattexte, Ausrüstung und Zugangsdaten bleiben lokal. Nur eigene Daten werden erneut gesendet; Offline-Stände werden lokal gespeichert. Mitglieder brauchen zeitweise überlappende Onlinezeiten. Ein Wechsel der Gilde trennt den aktiven Datenbestand und verwirft laufende Übertragungen.
 
-Materialalternativen mit mehreren möglichen Gegenständen werden noch nicht ausgewertet. Fehlende Materialdaten werden entsprechend angezeigt. Der Ausrüstungsvergleich bewertet verfügbare Grundwerte, keine klassenabhängige Stärke, Setboni oder Spezialeffekte. Ein Zweihandvergleich enthält keinen vollständigen kombinierten Nebenhandvergleich.
+Materialalternativen mit mehreren möglichen Gegenständen werden noch nicht ausgewertet. Fehlende Materialdaten werden angezeigt. Der Hersteller prüft die Materialliste vor der Annahme gegen seinen eigenen aktuellen Rezeptstand. Weiterführende Lern- und Herstellvoraussetzungen sowie die tatsächliche Postzustellung werden im Spiel geprüft.
 
 ## Entwicklung und Nachweise
 
@@ -64,11 +74,11 @@ npm test
 npm run build
 ```
 
-25 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere vollständige Nachnamen, dauerhafte Projektadmins, Rangkontrollen auf Sender-/Empfängerseite, fehlende/veraltete Rezeptdaten, Bank-Unklarheit, unvollständige Übertragungen, Rollen und Kalender, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Das ist eine nachgebildete Umgebung und **kein Spieltest**. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+28 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 
-Die Spielabnahme umfasst noch: echte Forever-Berufs-/Reagenzdaten, Bankaktualisierung, Ausrüstungswerte und Darstellung, Gildensynchronisierung mit mehreren realen Clients, tatsächliche Rangwechsel sowie die CurseForge-Installation und Aktualisierung. Keine offiziellen Spielclients wurden für diese Entwicklung verändert oder gesteuert.
+Die Spielabnahme der neuen Handwerksbörse umfasst echte Forever-Berufs-/Reagenzdaten, Bankaktualisierung, Itemtooltips, Lesbarkeit, vollständige Aufträge mit mehreren realen Clients und die CurseForge-Installation und Aktualisierung. Der Nutzer meldete nach der ersten Alpha unter anderem abgeschnittene Beschriftungen und fehlende Itemicons; diese Version enthält die entsprechenden Änderungen für seinen nächsten Test.
 
 ## Referenzen
 

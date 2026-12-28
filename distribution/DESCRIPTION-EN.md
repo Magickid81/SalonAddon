@@ -2,13 +2,15 @@
 
 Salon Addon is a guild utility for **World of Warcraft Forever**, built for **Salon der Schwarzen Rose**. Its interface is currently in German.
 
-Open the movable window with **/salon** or its minimap button. Eight tabs bring together professions, materials, equipment comparisons, guild recipes, dungeon signups, a monthly calendar, guild administration and settings. The supplied guild crest appears in the window. All addon notifications stay inside the UI: no visible guild-chat messages are posted.
+Open the movable window with **/salon** or its minimap button. Eight tabs bring together a guild workshop, crafting orders, guild recipes, dungeon signups, a monthly calendar, guild administration and settings. The supplied guild crest appears in the window. All addon notifications stay inside the UI, with no visible guild-chat messages.
 
 ## Features
 
 - Search captured recipes by name or crafting spell ID and filter by profession.
-- Plan multiple crafts and compare required materials with personal bags and bank counts. Unknown bank counts remain marked until a bank visit.
-- Compare a crafted item's basic attributes and levels with currently equipped items, including both ring, trinket and weapon slots where applicable.
+- Find guild crafters, choose the desired product quantity and calculate the required materials from the crafter's captured recipe.
+- Place crafting orders, accept or decline requests, confirm material shipment, crafting, return shipment and receipt. The players send items through regular in-game mail or trade.
+- Find guildmates who request specific materials, inspect potential skill-up recipes, and publish material shortages based on your own selected skill plan.
+- Inspect item icons and native WoW tooltips for products and materials. Unknown bank counts remain marked until a bank visit.
 - Share each character's captured recipe knowledge through invisible guild addon messages. See who knows a recipe, who explicitly lacks it, and whose data is missing or outdated.
 - Plan dungeons, raids and other events in a Monday-first monthly calendar. Create, edit or cancel your own events, and sign up as tank, healer or damage dealer.
 - Configure read and write access by guild rank. Guild leaders and the two configured project administrators always retain access.
@@ -27,6 +29,6 @@ Calendar times use each computer's local time while sharing the same absolute ti
 
 ## Development status
 
-This initial version passes 25 automated model, protocol, permission and simulated UI checks. **It has not yet been validated in a real WoW Forever game session.** Alternative material choices, class-specific gear scoring, set effects and a combined two-handed/offhand comparison are not included.
+Version 0.2.0 passes 28 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
 
 Source and issue reports: [GitHub](https://github.com/Magickid81/SalonAddon).

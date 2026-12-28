@@ -1,3 +1,12 @@
+# 0.2.0 – Handwerksbörse (Vorabversion)
+
+- Berufe & Material als Gilden-Handwerksbörse mit Herstellersuche, Rezeptvermittlung, Materialgesuchen und Skillplanung neu gestaltet.
+- Herstellungsbestellungen mit gewünschter Stückzahl, automatisch berechneten Materialien, Herstellerwahl und durch die Beteiligten bestätigten Auftragsständen von Anfrage bis Erhalt.
+- Benachrichtigung im Addonfenster und Auftragsanzeige am Minimap-Knopf; Austausch ausschließlich über unsichtbare Addon-Nachrichten.
+- Gegenstandsicons mit nativen WoW-Tooltips für Produkte, Materialien, Rezepte und Aufträge. Mengenbeschriftung mit genügend Platz.
+- Ausrüstungsvergleich durch den Auftragsreiter ersetzt. Bestehende Gildenrezept- und Kalenderdaten bleiben kompatibel; die Handwerksbörse benötigt 0.2.0 bei beiden Beteiligten.
+- 28 automatisierte Prüfungen bestanden, darunter ein vollständiger Auftragsablauf mit zwei simulierten Charakteren. Spielprüfung der neuen Funktionen steht aus.
+
 # 0.1.0 – Vorabversion
 
 - Eigenes Gildenfenster mit acht Registerkarten, Minimap-Knopf und /salon.

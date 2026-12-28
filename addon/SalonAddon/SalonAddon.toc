@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Salon Addon
-## Notes-deDE: Gildenrezepte, Materialien, Ausrüstungsvergleich und Dungeon-Termine. /salon
-## Notes: Guild recipes, materials, equipment comparison and dungeon signups. /salon
+## Notes-deDE: Gilden-Handwerksbörse, Materialgesuche, Herstellungsaufträge und Gildentermine. /salon
+## Notes: Guild crafting, material requests, crafting orders and guild events. /salon
 ## Author: Salon
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: SalonAddonDB
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1911120
@@ -13,5 +13,7 @@ Wire.lua
 Client.lua
 Access.lua
 Guild.lua
+Workshop.lua
 UI.lua
+WorkshopUI.lua
 Core.lua

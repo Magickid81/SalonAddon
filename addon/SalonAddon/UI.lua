@@ -4,7 +4,7 @@ local U={pages={},tab=1,dirty=true}
 S.UI=U
 local gold={.88,.70,.34};local muted={.65,.71,.80};local white={.93,.94,.97}
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
-local labels={"Start","Berufe & Material","Vergleichen","Gildenrezepte","Dungeons","Kalender","Admin","Einstellungen"}
+local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Dungeons","Kalender","Admin","Einstellungen"}
 local roleNames={TANK="Tank",HEALER="Heiler",DAMAGER="Schaden"}
 local function paint(frame,r,g,b,a)
     frame:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
@@ -86,6 +86,7 @@ local function stamp(value)
     return value and value>0 and date("%d.%m.%Y %H:%M",value) or "noch nicht erfasst"
 end
 local function colored(value,color) return "|c"..color..value.."|r" end
+U.widgets={paint=paint,panel=panel,text=text,button=button,edit=edit,tooltip=tooltip,scrollText=scrollText,gold=gold,muted=muted,white=white}
 local function chosen(page)
     for _,recipe in ipairs(page.filtered or {}) do if recipe.id==page.selected then return recipe end end
 end
@@ -103,9 +104,9 @@ local function home(page)
     image(page,42,45,210,227)
     text(page,294,42,650,40,"Salon der Schwarzen Rose",gold,26)
     text(page,294,96,650,66,"Gemeinsam wissen, wer was kann.\nRezepte teilen, Materialien planen und Gildenabende verabreden.",white,16)
-    local cards={{"Berufe & Material","Rezepte suchen und Materialmengen prüfen",2},
+    local cards={{"Berufe & Material","Rezepte, Materialgesuche und Hersteller finden",2},
         {"Gildenrezepte","Wer kennt es? Wem fehlt es noch?",4},
-        {"Ausrüstungsvergleich","Herstellbare Gegenstände mit deiner Ausrüstung vergleichen",3},
+        {"Aufträge","Bestellungen und Herstellung verfolgen",3},
         {"Termine & Kalender","Dungeons, Raids und Events gemeinsam planen",6}}
     for i,card in ipairs(cards) do
         local x=294+((i-1)%2)*355;local y=192+math.floor((i-1)/2)*112
@@ -116,8 +117,8 @@ local function home(page)
     page.summary=text(page,42,444,946,90,"",muted,13)
 end
 
-local function recipePage(page,guild,comparison)
-    page.guild=guild;page.comparison=comparison;page.page=1
+local function recipePage(page)
+    page.page=1
     page.profession=dropdown(page,8,29,220,function(value) page.professionID=value;page.page=1;U.dirty=true end)
     page.search=edit(page,252,31,340,"Suche: Name, Rezept-ID oder Rezeptlink",240)
     page.search:SetScript("OnTextChanged",function() page.page=1;U.dirty=true end)
@@ -136,17 +137,15 @@ local function recipePage(page,guild,comparison)
             ClearCursor()
         end
     end)
-    button(page,614,29,180,30,guild and "Gildendaten abfragen" or "Beruf erfassen",function()
-        if guild then G.request() else S.scan() end
-    end)
-    text(page,8,73,992,36,guild and "Rezept auswählen: Rechts siehst du den erfassten Stand jedes Gildencharakters."
-        or "Eigenes Berufsfenster einmal öffnen. Rezept auswählen; Bank zählt erst nach einem Bankbesuch.",muted,12)
+    button(page,614,29,180,30,"Gildendaten abfragen",function() G.request() end)
+    text(page,8,73,992,36,"Rezept auswählen: Rechts siehst du den erfassten Stand jedes Gildencharakters.",muted,12)
     page.list=panel(page,8,112,440,378);page.rows={}
     for i=1,12 do
         local row=button(page.list,1,1+(i-1)*31,438,31,"",function(self)
             page.selected=self.recipe.id;U.dirty=true
         end)
-        row.label:SetJustifyH("LEFT");page.rows[i]=row
+        row.label:ClearAllPoints();row.label:SetPoint("TOPLEFT",40,-7);row.label:SetSize(390,24);row.label:SetJustifyH("LEFT");page.rows[i]=row
+        U.itemIcon(row,4,3,25)
     end
     button(page,8,501,70,30,"<",function() page.page=math.max(1,page.page-1);U.dirty=true end)
     page.pagination=text(page,92,510,260,24,"",muted,12)
@@ -155,21 +154,10 @@ local function recipePage(page,guild,comparison)
     end)
     page.title=text(page,474,114,514,48,"Rezept auswählen",gold,18)
     page.details=scrollText(page,474,174,496,285)
-    if not guild and not comparison then
-        page.quantity=edit(page,582,498,70,"Anzahl Herstellungen",4);page.quantity:SetText("1")
-        page.quantity:SetNumeric(true);page.quantity:SetScript("OnTextChanged",function() U.dirty=true end)
-        page.result=text(page,686,500,310,40,"",gold,13)
-    elseif guild then
-        page.memberPage=1
-        button(page,474,501,70,30,"<",function() page.memberPage=math.max(1,page.memberPage-1);U.dirty=true end)
-        page.memberCount=text(page,557,510,330,24,"",muted,12)
-        button(page,900,501,70,30,">",function() page.memberPage=page.memberPage+1;U.dirty=true end)
-    end
-    if comparison then
-        -- Separate hover targets for the candidate and both possible equipment slots.
-        page.itemButtons={}
-        for i=1,3 do page.itemButtons[i]=button(page,474+(i-1)*171,498,162,32,"",function() end) end
-    end
+    page.memberPage=1
+    button(page,474,501,70,30,"<",function() page.memberPage=math.max(1,page.memberPage-1);U.dirty=true end)
+    page.memberCount=text(page,557,510,330,24,"",muted,12)
+    button(page,900,501,70,30,">",function() page.memberPage=page.memberPage+1;U.dirty=true end)
 end
 
 local function dungeonPage(page)
@@ -214,10 +202,10 @@ local function settingsPage(page)
     end
     page.share=button(page,25,217,612,36,"",function()
         S.db.settings.share=not S.db.settings.share
-        if S.db.settings.share then G.request() else G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil end
+        if S.db.settings.share then G.request() else G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil;S.Workshop.context(G.key) end
         U.dirty=true
     end)
-    text(page,25,272,930,84,"Geteilt werden: Charaktername, erfasste Berufe, bekannte und unbekannte Rezepte, Dungeon-Termine und eigene Anmeldungen. Der Austausch erfolgt unsichtbar und ausschließlich innerhalb der aktuellen Gilde. Taschen, Bankinhalte, Ausrüstung, Gold und Chattexte werden nicht übertragen.",muted,14)
+    text(page,25,272,930,84,"Geteilt werden: Charaktername, Berufsdaten, Rezepte und Herstellmaterial, gemeldete Materialgesuche, Auftragsdaten, Dungeon-Termine und Anmeldungen. Der Austausch erfolgt unsichtbar innerhalb der Gilde. Persönliche Taschen- und Bankbestände, Gold und Chattexte bleiben lokal.",muted,14)
     button(page,25,383,295,34,"Fensterposition zurücksetzen",function()
         S.db.settings.position=nil;U.frame:ClearAllPoints();U.frame:SetPoint("CENTER")
     end)
@@ -225,7 +213,7 @@ local function settingsPage(page)
         if G.key then S.db.guilds[G.key].members={} end
         S.status("Empfangene Daten dieser Gilde lokal gelöscht.");U.dirty=true
     end)
-    text(page,25,449,920,70,"Salon Addon 0.1.0 · WoW Forever\nÖffnen: Minimap-Knopf oder /salon · Keine sichtbaren Chatnachrichten.\nRezeptstände älter als sieben Tage werden als veraltet markiert.",muted,13)
+    text(page,25,449,920,70,"Salon Addon "..S.version.." · WoW Forever\nÖffnen: Minimap-Knopf oder /salon · Keine sichtbaren Chatnachrichten.\nRezeptstände älter als sieben Tage werden als veraltet markiert.",muted,13)
 end
 
 function U.style()
@@ -258,14 +246,15 @@ function U.create()
         U.tabs[i]=button(f,x,94,widths[i]-6,36,label,function() U.select(i) end);x=x+widths[i]
         local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",20,-148);page:SetSize(1020,540);page:Hide();U.pages[i]=page
     end
-    home(U.pages[1]);recipePage(U.pages[2],false,false);recipePage(U.pages[3],false,true)
-    recipePage(U.pages[4],true,false);dungeonPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
+    home(U.pages[1]);U.workshopPage(U.pages[2]);U.ordersPage(U.pages[3])
+    recipePage(U.pages[4]);dungeonPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
     U.statusLabel=text(f,24,701,1010,23,"",muted,12)
     f:SetScript("OnShow",function() U.dirty=true end)
     f:SetScript("OnHide",function()
         if U.editor then U.editor:Hide() end
         for _,page in ipairs(U.pages) do
             if page.profession then page.profession.menu:Hide();page.search:ClearFocus() end
+            if page.workshop then page.search:ClearFocus();page.quantity:ClearFocus();page.note:ClearFocus() end
         end
         for _,field in ipairs({U.pages[5].titleInput,U.pages[5].dateInput,U.pages[5].noteInput}) do field:ClearFocus() end
     end)
@@ -292,7 +281,7 @@ function U.toggle()
 end
 
 local function fillList(page)
-    local profiles=page.guild and G.profiles() or {[S.me]=G.own()}
+    local profiles=G.profiles()
     local catalog=M.catalog(profiles)
     local options={{label="Alle Berufe",value=false}};local professions={}
     for _,recipe in ipairs(catalog) do professions[recipe.professionID]=recipe.professionName end
@@ -316,6 +305,7 @@ local function fillList(page)
             local own=S.character.professions[recipe.professionID]
             local known=own and own.recipes[recipe.id]
             row.label:SetText((known and known.learned and "[+] " or "")..recipe.name)
+            U.setItem(row,recipe.output)
             row:SetBackdropBorderColor(unpack(recipe.id==page.selected and gold or {.20,.24,.31}))
         end
     end
@@ -324,9 +314,7 @@ local function fillList(page)
     if recipe then page.title:SetText(recipe.name) else
         page.title:SetText(#list==0 and "Noch keine passenden Rezepte" or "Rezept auswählen")
         page.details:set("Öffne dein Berufsfenster zum Erfassen. Andere Gildencharaktere müssen ihre Berufe ebenfalls öffnen.\n\nRezeptgegenstand ins Suchfeld ziehen oder seinen Link einfügen und Enter drücken. Das Addon sucht nach dem Namen; den passenden Eintrag anschließend auswählen.")
-        if page.result then page.result:SetText("") end
         if page.memberCount then page.memberCount:SetText("") end
-        if page.itemButtons then for _,b in ipairs(page.itemButtons) do b:Hide() end end
     end
     return recipe
 end
@@ -354,61 +342,6 @@ local function guildDetails(page,recipe)
     page.memberCount:SetText(#names.." Charaktere · "..page.memberPage.." / "..math.max(1,math.ceil(#names/8)))
 end
 
-local function materialDetails(page,recipe)
-    local quantity=tonumber(page.quantity:GetText()) or 1;quantity=math.min(9999,math.max(1,quantity))
-    local reagents,notice=C.reagents(recipe.id)
-    local lines={recipe.professionName.." · Rezept-ID "..recipe.id,
-        "Geplant: "..quantity.." Herstellungen (nicht Stück des Endprodukts)",""}
-    if not reagents then lines[#lines+1]=notice or "Materialdaten noch nicht verfügbar. Berufsfenster öffnen."
-        page.result:SetText("Materialstand unbekannt")
-    else
-        local rows,missing,unknown=M.materials(reagents,quantity,C.count)
-        for _,r in ipairs(rows) do
-            local marker=r.enough and colored("[OK]","ff63d78c") or r.known and colored("[X]","fff08b83") or colored("[?]","ffe7bd65")
-            lines[#lines+1]=marker.." "..C.itemName(r.itemID)
-            lines[#lines+1]="Benötigt: "..r.need.." · Taschen: "..(r.bags or "?").." · Bank: "..(r.bank or "?")
-            if r.short and r.short>0 then lines[#lines+1]="Es fehlen "..r.short.." Stück." end
-            lines[#lines+1]=""
-        end
-        page.result:SetText(unknown>0 and (unknown.." Materialien unklar") or ("Es fehlt bei "..missing.." von "..#rows.." Materialien."))
-    end
-    lines[#lines+1]="Bankstand: "..stamp(S.character.lastBank)..". Bei Bedarf Bank erneut öffnen."
-    lines[#lines+1]="Gezählt wird die persönliche Bank dieses Charakters."
-    page.details:set(table.concat(lines,"\n"))
-end
-
-local function gearDetails(page,recipe)
-    for _,b in ipairs(page.itemButtons) do b:Hide() end
-    local candidate=recipe.output and C.item("item:"..recipe.output)
-    if not candidate then page.details:set("Gegenstandsdaten werden geladen oder dieses Rezept erzeugt keinen ausrüstbaren Gegenstand. Eigenes Berufsfenster öffnen und einen Gegenstand auswählen.");return end
-    local slots=M.slots[candidate.equipLoc]
-    local lines={"Herstellbar: "..candidate.name,"Benötigte Stufe: "..(candidate.minLevel or "?").." · Gegenstandsstufe: "..(candidate.level or "?"),""}
-    if not slots then page.details:set(table.concat(lines,"\n").."\nDieser Gegenstand hat keinen unterstützten Ausrüstungsplatz.");return end
-    page.itemButtons[1]:Show();page.itemButtons[1].label:SetText("Herstellbarer Gegenstand");tooltip(page.itemButtons[1],candidate.link)
-    for i,slot in ipairs(slots) do
-        local link=C.call(GetInventoryItemLink,"player",slot)
-        local worn=link and C.item(link)
-        lines[#lines+1]="Platz "..slot..": "..(worn and worn.name or link and "Daten werden geladen" or "Leer")
-        if worn then
-            lines[#lines+1]="Getragen: Stufe "..(worn.minLevel or "?").." · Gegenstandsstufe "..(worn.level or "?")
-        end
-        if not link then worn={stats={}} end
-        local deltas=M.compare(candidate,worn)
-        if deltas then
-            if #deltas==0 then lines[#lines+1]="Keine Unterschiede in den verfügbaren Grundwerten." end
-            for _,delta in ipairs(deltas) do
-                local label=_G[delta.key] or delta.key
-                lines[#lines+1]=colored(string.format("%+g %s",delta.delta,label),delta.delta>0 and "ff63d78c" or "fff08b83")
-            end
-        else lines[#lines+1]="Werte noch nicht vollständig verfügbar." end
-        local b=page.itemButtons[i+1];b:SetShown(link~=nil);b.label:SetText("Getragen · Platz "..slot);tooltip(b,link)
-        lines[#lines+1]=""
-    end
-    if candidate.equipLoc=="INVTYPE_2HWEAPON" then lines[#lines+1]="Zweihandwaffe: Die zusätzliche Änderung am Nebenhandplatz ist nicht eingerechnet." end
-    lines[#lines+1]="Grün/Rot zeigt höhere/niedrigere Grundwerte. Das ist keine Bewertung für Klasse oder Spielweise. Effekte und Sets bitte im Tooltip vergleichen."
-    page.details:set(table.concat(lines,"\n"))
-end
-
 local function updateDungeons(page)
     local events={}
     for _,event in ipairs(M.events(G.profiles(),time())) do if event.kind=="DUNGEON" then events[#events+1]=event end end
@@ -433,6 +366,7 @@ local function updateDungeons(page)
 end
 
 function U.update()
+    if U.badgeDirty and U.refreshOrderBadge then U.badgeDirty=false;U.refreshOrderBadge() end
     if not U.frame or not U.frame:IsShown() or not U.dirty then return end
     U.dirty=false
     if not S.Access.canReadTab(U.tab) then U.select(1);return end
@@ -444,10 +378,12 @@ function U.update()
         for _,p in pairs(S.character.professions) do count=count+1;for _,r in pairs(p.recipes) do if r.learned then known=known+1 end end end
         local peers=0;for name in pairs(G.profiles()) do if name~=S.me then peers=peers+1 end end
         page.summary:SetText(count.." erfasste Berufe · "..known.." bekannte Rezepte · Daten von "..peers.." weiteren Gildencharakteren\n\nAlle Informationen bleiben im Addonfenster. Zum ersten Abgleich die eigenen Berufe öffnen und im Reiter Gildenrezepte „Gildendaten abfragen“ wählen.")
-    elseif U.tab>=2 and U.tab<=4 then
+    elseif U.tab==2 then U.updateWorkshop(page)
+    elseif U.tab==3 then U.updateOrders(page)
+    elseif U.tab==4 then
         local recipe=fillList(page)
         if recipe then
-            if page.guild then guildDetails(page,recipe) elseif page.comparison then gearDetails(page,recipe) else materialDetails(page,recipe) end
+            guildDetails(page,recipe)
         end
     elseif U.tab==5 then updateDungeons(page)
     elseif U.tab==6 then U.updateCalendar(page)

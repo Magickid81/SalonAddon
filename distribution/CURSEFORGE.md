@@ -8,7 +8,7 @@ Hauptkategorie: **Guild**. Weitere passende Kategorien: **Professions**, **Trade
 
 Zusammenfassung (Englisch, gemäß CurseForge-Vorgaben):
 
-> Guild recipe sharing, crafting materials, equipment comparisons and a guild event calendar for WoW Forever.
+> Guild crafting orders, recipe sharing, material requests and a guild event calendar for WoW Forever.
 
 Beschreibung: Inhalt von `DESCRIPTION-EN.md` verwenden. Logo: `curseforge-icon.png`. Quellcode und Issue-Tracker: https://github.com/Magickid81/SalonAddon und https://github.com/Magickid81/SalonAddon/issues
 

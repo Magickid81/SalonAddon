@@ -14,6 +14,7 @@ function G.context()
             S.db.guilds[key]=S.db.guilds[key] or {members={}}
             S.character.guildData[key]=S.character.guildData[key] or {events={},signups={}}
         end
+        if S.Workshop then S.Workshop.context(key) end
     end
     G.roster={}
     if not key then return end
@@ -56,6 +57,7 @@ end
 
 function G.schedule(delay)
     if G.key and S.db.settings.share then G.sendAt=GetTime()+(delay or 3) end
+    if S.Workshop then S.Workshop.scheduleCatalog(delay) end
 end
 
 function G.publish()
@@ -89,11 +91,13 @@ function G.request()
     G.lastRequest=now
     -- The addon channel is invisible. Never use SendChatMessage or chat output.
     C.call(C_ChatInfo.SendAddonMessage,G.prefix,"Q","GUILD")
+    if S.Workshop then S.Workshop.request() end
     G.schedule(2+math.random()*8)
     S.status("Gildendaten angefragt. Größere Rezeptlisten brauchen etwas Zeit.")
 end
 
 function G.message(prefix,message,channel,sender)
+    if S.Workshop and S.Workshop.message(prefix,message,channel,sender) then return end
     if prefix~=G.prefix or channel~="GUILD" or not G.key or not S.db.settings.share
         or type(message)~="string" or #message>240 then return end
     sender=M.character(sender,S.realm)
@@ -136,8 +140,12 @@ function G.tick(elapsed)
     G.elapsed=(G.elapsed or 0)+elapsed
     if G.elapsed<0.18 then return end
     G.elapsed=0
+    if S.Workshop and S.Workshop.tick(true) then return end
     local message=G.queue[G.queueIndex]
-    if not message or not G.key or not S.db.settings.share then return end
+    if not message or not G.key or not S.db.settings.share then
+        if S.Workshop then S.Workshop.tick(false) end
+        return
+    end
     local result=C.call(C_ChatInfo and C_ChatInfo.SendAddonMessage,G.prefix,message,"GUILD")
     -- Modern clients return a result enum, not a boolean. Retry throttled sends;
     -- nil is used by clients with no explicit return value.

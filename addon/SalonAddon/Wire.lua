@@ -19,6 +19,8 @@ local function row(lines, ...)
     for i, value in ipairs(values) do values[i] = escape(value) end
     lines[#lines+1] = table.concat(values, "\t")
 end
+W.fields=fields
+W.row=row
 
 function W.encode(profile, guild, character, now)
     local lines = {}

@@ -46,8 +46,19 @@ function C.scan(profile, now)
             return false, "Rezeptdaten werden geladen; bisherigen Stand behalten."
         end
         local link = C.call(api.GetRecipeItemLink, id)
-        profession.recipes[id] = {learned=recipe.learned,name=M.clean(recipe.name,160),
+        local entry={learned=recipe.learned,name=M.clean(recipe.name,160),
             output=type(link)=="string" and tonumber(link:match("item:(%d+)")) or nil}
+        if recipe.learned then
+            local reagents,_,schematic=C.reagents(id)
+            if schematic then
+                entry.output=schematic.outputItemID or entry.output
+                entry.quantityMin=schematic.quantityMin
+                entry.quantityMax=schematic.quantityMax
+            end
+            entry.reagents=reagents
+            entry.skillUp=recipe.canSkillUp==true and info.skillLevel<info.maxSkillLevel
+        end
+        profession.recipes[id]=entry
     end
     profile.professions[info.professionID] = profession
     return true, profession.name .. ": " .. #ids .. " Rezepte erfasst."
@@ -81,16 +92,21 @@ end
 function C.reagents(recipeID)
     local schematic = C.call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic,recipeID,false)
     if not schematic or type(schematic.reagentSlotSchematics) ~= "table" then return nil end
-    local reagents = {}
+    local quantities = {}
     for _, slot in ipairs(schematic.reagentSlotSchematics) do
         if slot.required ~= false and (slot.quantityRequired or 0) > 0 then
             if type(slot.reagents) ~= "table" or #slot.reagents ~= 1 or not slot.reagents[1].itemID then
                 return nil, "Materialauswahl wird von dieser Version noch nicht unterstützt."
             end
-            reagents[#reagents+1]={itemID=slot.reagents[1].itemID,count=slot.quantityRequired}
+            local itemID=slot.reagents[1].itemID
+            if not M.number(itemID,1,10000000) or not M.number(slot.quantityRequired,1,100000) then return nil end
+            quantities[itemID]=(quantities[itemID] or 0)+slot.quantityRequired
         end
     end
-    return reagents
+    local reagents={}
+    for itemID,count in pairs(quantities) do reagents[#reagents+1]={itemID=itemID,count=count} end
+    table.sort(reagents,function(a,b) return a.itemID<b.itemID end)
+    return reagents,nil,schematic
 end
 
 function C.count(itemID)
@@ -99,19 +115,6 @@ function C.count(itemID)
     -- Bank counts are only labelled as known after the player visited the bank.
     local total=S.character.lastBank and C.call(fn,itemID,true,false,true,false) or nil
     return bags,total
-end
-
-function C.item(link)
-    if not link then return nil end
-    local api=C_Item or {}
-    local name,fullLink,quality,level,minLevel,_,_,_,equipLoc= C.call(api.GetItemInfo,link)
-    if not name then
-        local id=type(link)=="string" and tonumber(link:match("item:(%d+)")) or link
-        if id then C.call(api.RequestLoadItemDataByID,id) end
-        return nil
-    end
-    return {name=name,link=fullLink,quality=quality,level=level,minLevel=minLevel,equipLoc=equipLoc,
-        stats=C.call(api.GetItemStats,fullLink)}
 end
 
 function C.itemName(id)
