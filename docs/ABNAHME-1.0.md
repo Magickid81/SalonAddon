@@ -64,4 +64,5 @@ Aktueller Abnahmestand: lokale Version 1.0.0 für WoW Forever. Die automatisiert
 
 - [ ] Keine offenen funktionskritischen Fehler; automatisierte Prüfungen und manueller Test des ZIP-Pakets bestanden.
 - [ ] CurseForge-Projekt laut Nutzer freigegeben; Installation und Update eines Gildenmitglieds über CurseForge noch prüfen.
-- [ ] Nutzer bestätigt Veröffentlichung der stabilen 1.0 ausdrücklich. Danach Upload über den vorhandenen manuellen Workflow.
+- [x] Nutzer bestätigte die CurseForge-Veröffentlichung von 1.0.0 ausdrücklich am 28.12.2026. Der manuelle Workflow übermittelte das Release-Paket erfolgreich (Datei-ID 10689972). Die abschließende Spielabnahme bleibt offen.
+- [ ] Öffentliche Dateiverfügbarkeit und Installation über CurseForge bestätigen. Der Upload lieferte eine Datei-ID, die öffentliche Dateiseite war bei der ersten Abfrage noch nicht verifizierbar.

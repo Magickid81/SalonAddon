@@ -52,6 +52,8 @@ Lokaler Abnahmestand **1.0.0**: Mit Version 0.7.0 kam der Berufsstand in beide R
 
 Der Nutzer hat 0.1.0 im offiziellen Forever-Client selbst ausprobiert und die Oberfläche kritisiert. Die eigenständige Prüfung von 0.2.0 im Spiel, insbesondere Auftragsablauf mit zwei echten Clients und Tooltips, steht noch aus. Spielsteuerung und offizielle Spieltests durch die KI sind nicht beauftragt. Der Nutzer hat die direkte lokale Addoninstallation zum eigenen Test ausdrücklich gewünscht. Die wirkliche CurseForge-Installation/Updateprüfung bleibt offen.
 
+**Veröffentlichung 1.0.0 am 28.12.2026:** Auf ausdrücklichen Nutzerwunsch wurde `026a45305f8e1623e98610f93f043239c19bd76d` (64 Tests bestanden) über den manuellen [CurseForge-Workflow](https://github.com/Magickid81/SalonAddon/actions/runs/52386492370) als Release für WoW Forever 1.60.1 hochgeladen. Die Upload-API bestätigte Datei-ID **10689972** ([Datei](https://www.curseforge.com/wow/addons/salonaddon/files/10689972)). Die öffentliche Dateiverfügbarkeit konnte direkt nach dem Upload noch nicht bestätigt werden. Der Zwei-Client-Spieltest des finalen Pakets bleibt ausstehend. Die Freigabe für diese Version gilt nicht für spätere Uploads.
+
 ## Wesentliche Grenzen
 
 - Alle teilnehmenden Charaktere müssen die eigenen Berufe öffnen und zeitweise gemeinsam online sein.
