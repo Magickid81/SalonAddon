@@ -465,8 +465,7 @@ check('Opening the calendar and instance selector never invokes native LFG or ma
  assert(nativeCalls==0,'Calendar invoked native LFG or map discovery')
  S.UI.openEventEditor({year=2027,month=1,day=15})
  local editor=S.UI.editor
- editor.instanceButton.scripts.OnClick(editor.instanceButton)
- assert(nativeCalls==0 and editor.instancePicker.rows[1].instance)
+ assert(nativeCalls==0 and editor.instanceRows[1].instance)
  assert(#S.Client.instanceCatalog('DUNGEON')==28 and #S.Client.instanceCatalog('RAID')==3)
  `,{full:true});
 
@@ -486,38 +485,64 @@ check('The calendar day grid creates no nested buttons or unused icon textures',
  for _,b in ipairs(S.UI.pages[6].cells) do assert(not b.label:GetText():find('|T',1,true)) end
  `,{full:true});
 
+check('New calendar entry opens a compact editor without popup widgets',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.UI.toggle();S.UI.select(6)
+ local page=S.UI.pages[6];local before=FRAME_COUNT
+ page.new.scripts.OnClick(page.new)
+ local editor=S.UI.editor
+ assert(editor:IsShown())
+ assert(FRAME_COUNT-before<=65,'Opening an event allocated '..(FRAME_COUNT-before)..' widgets')
+ assert(not editor.datePicker and not editor.timePicker and not editor.instancePicker,'Nested picker frames were created')
+ local after=FRAME_COUNT
+ editor.cancel.scripts.OnClick(editor.cancel);assert(not editor:IsShown())
+ page.new.scripts.OnClick(page.new);assert(editor:IsShown())
+ editor.instanceNext.scripts.OnClick(editor.instanceNext);assert(editor.instancePage==2)
+ editor.kindButtons[2].scripts.OnClick(editor.kindButtons[2]);assert(editor.kind=='RAID' and editor.instanceRows[1].instance)
+ editor.kindButtons[3].scripts.OnClick(editor.kindButtons[3]);assert(editor.kind=='EVENT' and not editor.instanceRows[1]:IsShown())
+ assert(FRAME_COUNT==after,'Reopening or changing selectors created more native widgets')
+ S.UI.select(1);assert(not editor:IsShown())
+ `,{full:true});
+
 check('Date and time selectors create an instance-specific event with calendar icons',`
  NOW=os.time({year=2027,month=1,day=15,hour=12,min=0,sec=0})
  function time(t) if t then return os.time(t) end;return NOW end
  function date(format,t) return os.date(format,t or NOW) end
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.UI.toggle();S.UI.select(6)
  local U,G=S.UI,S.Guild
- U.openEventEditor({year=2027,month=1,day=16});local f=U.editor
- assert(f.dateButton.label:GetText():find('16.01.2027',1,true))
- f.instanceButton.scripts.OnClick(f.instanceButton)
- assert(f.instancePicker:IsShown() and f.instancePicker.rows[1].instance)
- local instance=f.instancePicker.rows[1].instance
- f.instancePicker.rows[1].scripts.OnClick(f.instancePicker.rows[1])
+ local page=U.pages[6]
+ for _,b in ipairs(page.cells) do if b.day==16 then b.scripts.OnClick(b);U.update() end end
+ page.new.scripts.OnClick(page.new);local f=U.editor
+ assert(f.dateInput:GetText()=='16.01.2027')
+ assert(f.instanceRows[1].instance)
+ local instance=f.instanceRows[1].instance
+ f.instanceRows[1].scripts.OnClick(f.instanceRows[1])
  assert(f.instance.id==instance.id and not f.titleInput:IsShown())
- f.dateButton.scripts.OnClick(f.dateButton)
- for _,b in ipairs(f.datePicker.cells) do if b.day==17 then assert(b:IsEnabled());b.scripts.OnClick(b) end end
- f.timeButton.scripts.OnClick(f.timeButton)
- f.timePicker.hours[22].scripts.OnClick(f.timePicker.hours[22]);f.timePicker.minutes[8].scripts.OnClick(f.timePicker.minutes[8])
- assert(f.hour==21 and f.minute==35)
+ f.dateNext.scripts.OnClick(f.dateNext);assert(f.dateInput:GetText()=='17.01.2027')
+ f.timeNext.scripts.OnClick(f.timeNext);assert(f.timeInput:GetText()=='20:15')
+ f.timeInput:SetText('21:35');assert(f.timeInput:GetText()=='21:35')
  f.save.scripts.OnClick(f.save);assert(not f:IsShown())
  local id,event=next(G.own().events)
  assert(event.instanceID==instance.id and event.capacity==instance.capacity and event.title==instance.name)
  assert(date('%d.%m.%Y %H:%M',event.startAt)=='17.01.2027 21:35')
- local page=U.pages[6];page.day=17;U.dirty=true;U.update()
+ assert(page.day==17 and page.month==1 and page.year==2027)
  local found=false
  for _,b in ipairs(page.cells) do if b.day==17 then
     assert(b.label:GetText():find('|T'..instance.icon..':18:18|t',1,true))
     b.scripts.OnClick(b);U.update();found=true
  end end
  assert(found and page.eventRows[1].event.id==id and page.eventRows[1].label:GetText():find(instance.icon,1,true))
- assert(G.createEvent('Gildentreffen',event.startAt+60,'','EVENT'));U.update()
+ page.new.scripts.OnClick(page.new)
+ f.kindButtons[3].scripts.OnClick(f.kindButtons[3]);assert(f.titleInput:IsShown())
+ f.titleInput:SetText('Gildentreffen');f.timeInput:SetText('21:36');f.save.scripts.OnClick(f.save)
+ assert(not f:IsShown())
  for _,b in ipairs(page.cells) do if b.day==17 then assert(b.label:GetText():find('RoseMinimap.blp',1,true)) end end
  assert(page.eventRows[2].label:GetText():find('RoseMinimap.blp',1,true))
+ -- Edit and delete through the same editor without allocating new widgets.
+ page.eventRows[1].scripts.OnClick(page.eventRows[1]);U.update();page.edit.scripts.OnClick(page.edit)
+ assert(f.eventID==id and f.instance.id==instance.id and f.delete:IsShown())
+ f.noteInput:SetText('Treffpunkt');f.save.scripts.OnClick(f.save);assert(G.own().events[id].note=='Treffpunkt')
+ page.eventRows[1].scripts.OnClick(page.eventRows[1]);U.update();page.edit.scripts.OnClick(page.edit)
+ f.delete.scripts.OnClick(f.delete);assert(not G.own().events[id] and not f:IsShown())
  `,{full:true});
 
 check('Dungeon role slots, reserve limits, raid limits and deterministic promotion',`

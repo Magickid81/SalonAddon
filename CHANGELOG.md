@@ -1,3 +1,8 @@
+# 0.6.3 – Termin-Editor (lokale Testversion)
+
+- Nach erneutem nativen Clientabsturz wird der Termin-Editor als kompaktes Formular mit blätterbarer Instanzliste und direkter Datum-/Uhrzeitauswahl angezeigt. Die großen verschachtelten Auswahlfenster werden nicht mehr erzeugt.
+- Termin anlegen, bearbeiten und löschen sowie Datum, Uhrzeit und Instanzen auswählen werden über die tatsächlichen Schaltflächen in der Simulation geprüft. Die Editor-Elemente werden wiederverwendet.
+
 # 0.6.2 – Kalenderoberfläche (lokale Testversion)
 
 - Nach erneutem Fehler #132: Tagesfelder verwenden den bisherigen Kalenderaufbau und zeigen Termine als eingebettete Symbole. Keine verschachtelten Icon-Schaltflächen oder unbenutzten Texturen mehr; Instanzsuche erst bei Bedarf.
