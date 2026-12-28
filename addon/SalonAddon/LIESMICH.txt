@@ -1,0 +1,20 @@
+Salon Addon 0.1.0 - Vorabversion für WoW Forever (16001)
+
+Öffnen: /salon oder Knopf an der Minimap.
+Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
+Gildenmitglieder müssen das Addon ebenfalls benutzen. Gildendaten bei Bedarf
+im Reiter Gildenrezepte abfragen. Alle Meldungen stehen im Addonfenster.
+
+Registerkarten: Start, Berufe & Material, Vergleichen, Gildenrezepte,
+Dungeons, Kalender, Admin und Einstellungen. Keine Gildenbank.
+Projektadmins unabhängig vom Rang: Magickid Eisenbart und Magickid Waldhain.
+Unbekannte Rezepte bedeuten möglichen Bedarf, keine Garantie der Lernbarkeit.
+Bankmengen erst nach Bankbesuch; alte oder fehlende Daten werden gekennzeichnet.
+
+Installation/Updates für Mitglieder sind über CurseForge vorgesehen.
+Kein eigener Windows-Updater. CurseForge-Projektfreigabe steht noch aus.
+Diese Vorabversion ist automatisch geprüft, aber noch nicht im Spiel abgenommen.
+
+Quellcode/Anleitung: https://github.com/Magickid81/SalonAddon
+Code: MIT-Lizenz. Vom Nutzer geliefertes Gildenlogo ist davon ausgenommen;
+alle Rechte am Logo bleiben beim jeweiligen Rechteinhaber.

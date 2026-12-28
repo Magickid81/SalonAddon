@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Salon Addon
+## Notes-deDE: Gildenrezepte, Materialien, Ausrüstungsvergleich und Dungeon-Termine. /salon
+## Notes: Guild recipes, materials, equipment comparison and dungeon signups. /salon
+## Author: Salon
+## Version: 0.1.0
+## SavedVariables: SalonAddonDB
+## DefaultState: enabled
+Model.lua
+Owners.lua
+Wire.lua
+Client.lua
+Access.lua
+Guild.lua
+UI.lua
+Core.lua
