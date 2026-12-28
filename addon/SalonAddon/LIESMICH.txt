@@ -1,4 +1,4 @@
-Salon Addon 0.6.6 - lokale Testversion für WoW Forever (16001)
+Salon Addon 0.6.7 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -26,7 +26,9 @@ Taschen beim Öffnen oder manuell abgleichen; Bank beim Bankbesuch.
 Berufs- und Kategorieabfragen laufen nur bei geöffnetem Salon-Fenster.
 Gildenaustausch läuft bei geschlossenem Fenster weiterhin gedrosselt.
 Aufträge: Annahme, Materialversand, Herstellung, Rückversand und Erhalt
-bestätigen. WoW-Post oder Handel erfolgt durch die Spieler. Bei Auswahl des
+bestätigen. Eine rote Markierung am Minimap-Knopf zeigt neue Aufträge und
+Statuswechsel an; ein Klick öffnet die Aufträge. WoW-Post oder Handel erfolgt
+durch die Spieler. Bei Auswahl des
 eigenen Charakters kann ein lokaler Testauftrag erstellt werden, der beide
 Rollen simuliert; er wird nicht an die Gilde gesendet. Alle Beteiligten
 benötigen Version 0.2.0 und zeitweise gemeinsame Onlinezeiten für den Abgleich.

@@ -96,6 +96,9 @@ end
 function U.select(index)
     if not S.Access.canReadTab(index) then S.status("Dein Gildenrang hat für diesen Bereich kein Leserecht.");return end
     if U.editor and index~=6 then U.editor:Hide() end
+    if index==3 and (U.unreadOrderCount or 0)>0 then
+        local page=U.pages[3];page.mode="ALL";page.listPage=1;page.selected=nil
+    end
     U.tab=index
     for i,page in ipairs(U.pages) do page:SetShown(i==index) end
     for i,b in ipairs(U.tabs) do b:SetBackdropBorderColor(unpack(i==index and gold or {.30,.29,.26})) end
@@ -247,12 +250,26 @@ function U.minimap()
     U.mapButton=b;b:SetSize(28,28);b:SetPoint("TOPLEFT",Minimap,"TOPLEFT",-12,-2)
     b:SetFrameStrata("MEDIUM");paint(b,.03,.05,.10)
     image(b,2,2,24,24,minimapIcon)
-    b:SetScript("OnClick",function() U.toggle() end)
+    local badge=CreateFrame("Frame",nil,b,"BackdropTemplate")
+    badge:SetSize(16,16);badge:SetPoint("TOPRIGHT",b,"TOPRIGHT",2,2);paint(badge,.72,.10,.12)
+    badge:SetBackdropBorderColor(1,.70,.34,1);badge:Hide();b.orderBadge=badge
+    b.orderCount=text(badge,0,1,16,14,"",white,10);b.orderCount:SetJustifyH("CENTER")
+    b:SetScript("OnClick",function()
+        if (U.unreadOrderCount or 0)>0 and S.Access.canReadTab(3) then
+            U.create();U.frame:Show();U.select(3)
+        else U.toggle() end
+    end)
     b:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("Salon Addon")
-        GameTooltip:AddLine("Gildenfenster öffnen",.88,.70,.34);GameTooltip:Show()
+        local count=U.unreadOrderCount or 0
+        if count>0 then
+            GameTooltip:AddLine(count..(count==1 and " Auftrag mit Neuigkeiten" or " Aufträge mit Neuigkeiten"),1,.35,.32)
+            GameTooltip:AddLine("Aufträge öffnen",.88,.70,.34)
+        else GameTooltip:AddLine("Gildenfenster öffnen",.88,.70,.34) end
+        GameTooltip:Show()
     end)
     b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    if U.refreshOrderBadge then U.refreshOrderBadge() end
 end
 
 function U.toggle()

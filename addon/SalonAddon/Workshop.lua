@@ -654,7 +654,9 @@ function T.transition(id,state)
     if row.incoming then
         if not own.replies[id] and count(own.replies)>=200 then return false,"Zu viele gespeicherte Auftragsantworten." end
         own.replies[id]={requester=row.requester,state=state}
-    elseif state=="ARCHIVE" then own.orders[id]=nil
+    elseif state=="ARCHIVE" then
+        own.orders[id]=nil
+        if own.unreadOrders then own.unreadOrders[id]=nil end
     else own.orders[id].state=state end
     T.changed();return true,"Auftragsstand gespeichert."
 end
@@ -790,12 +792,16 @@ function T.message(prefix,message,channel,sender)
             if kind=="O" and S.UI and S.UI.workshopNotify then
                 for id,order in pairs(profile.orders) do
                     local previous=before and before.orders[id]
-                    if order.crafter==S.me and order.state=="OPEN" and not previous then S.UI.workshopNotify(sender,order) end
-                    if order.crafter==S.me and order.state=="MATERIALS_SENT" and (not previous or previous.state~=order.state) then
-                        S.UI.workshopNotify(sender,order,"Material wurde laut Besteller verschickt")
+                    if order.crafter==S.me and (not previous or previous.state~=order.state) then
+                        S.UI.workshopNotify(id,sender,order,order.state~="OPEN" and T.labels[order.state] or nil)
                     end
                 end
                 local own=T.own()
+                if own.unreadOrders and before then
+                    for id,order in pairs(before.orders) do
+                        if order.crafter==S.me and not profile.orders[id] then own.unreadOrders[id]=nil end
+                    end
+                end
                 local removed=false
                 for id,reply in pairs(own.replies) do
                     if reply.requester==sender and not profile.orders[id] and before and before.orders[id] then own.replies[id]=nil;removed=true end
@@ -803,9 +809,8 @@ function T.message(prefix,message,channel,sender)
                 if removed then T.changed() end
                 for id,reply in pairs(profile.replies) do
                     local order=own.orders[id];local previous=before and before.replies[id]
-                    if order and order.crafter==sender and reply.requester==S.me and (not previous or previous.state~=reply.state)
-                        and (reply.state=="ACCEPTED" or reply.state=="DECLINED" or reply.state=="SHIPPED") then
-                        S.UI.workshopNotify(sender,order,T.labels[reply.state])
+                    if order and order.crafter==sender and reply.requester==S.me and (not previous or previous.state~=reply.state) then
+                        S.UI.workshopNotify(id,sender,order,T.labels[reply.state])
                     end
                 end
             end

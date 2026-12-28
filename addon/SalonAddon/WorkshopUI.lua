@@ -365,6 +365,20 @@ function U.updateWorkshop(page)
     else page.action:Show();page.action.label:SetText("Bei diesem Hersteller bestellen") end
 end
 
+-- Unread order notices are local to the character and guild. Existing open
+-- incoming orders receive a marker on the first load after upgrading.
+local function unreadOrders(all)
+    local own=T.own()
+    if not own then return {} end
+    if not own.unreadOrders then
+        own.unreadOrders={}
+        for _,row in ipairs(all or T.orders()) do
+            if row.incoming and row.state=="OPEN" then own.unreadOrders[row.id]=true end
+        end
+    end
+    return own.unreadOrders
+end
+
 function U.ordersPage(page)
     page.listPage=1;page.mode="ALL"
     for i,mode in ipairs({{"ALL","Alle Aufträge"},{"IN","Eingehend"},{"OUT","Meine Bestellungen"}}) do
@@ -387,12 +401,14 @@ function U.ordersPage(page)
 end
 
 function U.updateOrders(page)
-    local rows={};local all=T.orders();local incoming=0
+    local rows={};local all=T.orders();local unread=unreadOrders(all)
     for _,row in ipairs(all) do
-        if row.incoming and row.state=="OPEN" then incoming=incoming+1 end
-        if page.mode=="ALL" or (page.mode=="IN" and row.incoming) or (page.mode=="OUT" and not row.incoming) then rows[#rows+1]=row end
+        if page.mode=="ALL" or (page.mode=="IN" and row.incoming) or (page.mode=="OUT" and not row.incoming) then
+            rows[#rows+1]=row;unread[row.id]=nil
+        end
     end
-    if U.tabs and U.tabs[3] then U.tabs[3].label:SetText(incoming>0 and "Aufträge ("..incoming..")" or "Aufträge") end
+    if page.mode=="ALL" then for id in pairs(unread) do unread[id]=nil end end
+    U.refreshOrderBadge(all)
     local maxPage;page.listPage,maxPage=populate(page.list,rows,page.listPage,function(row)
         return (row.test and "[TEST] " or "")..row.order.quantity.." × "..row.order.name.."\n"..T.labels[row.state]
     end,function(row)return row.id end,page.selected)
@@ -410,28 +426,25 @@ function U.updateOrders(page)
     for i,action in ipairs(T.actions(row)) do local b=page.buttons[i];b.state=action;b.label:SetText(actionLabels[action]);b:Show() end
 end
 
-function U.workshopNotify(sender,order,change)
+function U.workshopNotify(id,sender,order,change)
+    unreadOrders()[id]=true
     local detail=change and change.." · "..sender or sender.." benötigt "..order.quantity.." × "..order.name
-    S.status(detail)
-    if not U.orderNotice then
-        local f=CreateFrame("Frame",nil,UIParent,"BackdropTemplate");f:SetPoint("TOP",UIParent,"TOP",0,-140);f:SetSize(420,118);f:SetFrameStrata("DIALOG")
-        w.paint(f,.04,.06,.10);U.orderNotice=f
-        f.heading=text(f,12,10,394,25,"Salon Addon · Neuer Auftrag",gold,16)
-        f.detail=text(f,12,39,394,40,"",white,13)
-        button(f,12,82,250,27,"Aufträge öffnen",function() f:Hide();U.create();U.frame:Show();U.select(3) end)
-        button(f,274,82,134,27,"Schließen",function() f:Hide() end)
-    end
-    U.orderNotice.heading:SetText(change and "Salon Addon · Auftragsänderung" or "Salon Addon · Neuer Auftrag")
-    U.orderNotice.detail:SetText(detail)
-    U.orderNotice:Show()
+    S.status(detail);U.badgeDirty=true
 end
 
-function U.refreshOrderBadge()
-    local incoming=0
-    for _,row in ipairs(T.orders()) do if row.incoming and row.state=="OPEN" then incoming=incoming+1 end end
+function U.refreshOrderBadge(all)
+    all=all or T.orders()
+    local unread=unreadOrders(all)
+    local incoming,notifications=0,0
+    for _,row in ipairs(all) do
+        if row.incoming and row.state=="OPEN" then incoming=incoming+1 end
+        if unread[row.id] and not row.test then notifications=notifications+1 end
+    end
+    if not S.Access.canReadTab(3) then notifications=0;incoming=0 end
+    U.unreadOrderCount=notifications
     if U.tabs and U.tabs[3] then U.tabs[3].label:SetText(incoming>0 and "Aufträge ("..incoming..")" or "Aufträge") end
-    if U.mapButton then
-        if not U.mapButton.orderCount then U.mapButton.orderCount=text(U.mapButton,17,0,11,15,"",{1,.35,.32},11) end
-        U.mapButton.orderCount:SetText(incoming>0 and tostring(incoming) or "")
+    if U.mapButton and U.mapButton.orderBadge then
+        U.mapButton.orderCount:SetText(notifications>9 and "9+" or tostring(notifications))
+        U.mapButton.orderBadge:SetShown(notifications>0)
     end
 end

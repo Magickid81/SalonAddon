@@ -1,3 +1,8 @@
+# 0.6.7 – Auftragsmeldungen an der Minimap (lokale Testversion)
+
+- Alle Auftragsstatuswechsel einschließlich Annahme, Ablehnung, Materialversand und -erhalt, Herstellung, Rückversand, Warenerhalt und Stornierung markieren den Minimap-Knopf des jeweils anderen Beteiligten. Die bisherigen Auftrags-Popups entfallen.
+- Roter Zähler für Aufträge mit ungelesenen Änderungen, auch nach einem Reload. Der Knopf öffnet die Auftragsübersicht und die dort angezeigten Meldungen werden als gelesen bestätigt. Wiederholte identische Datenpakete erzeugen keine neue Markierung.
+
 # 0.6.6 – Verzauberungen nach Ausrüstungsplatz (lokale Testversion)
 
 - Die Zuordnung zum angeklickten Ausrüstungsplatz ist zwingend, auch wenn die native Eignungsprüfung für andere Rezepte positiv zurückkommt. Kopf-/Beinverzauberungen erscheinen auf beiden passenden Plätzen; Rezepte ohne zugeordneten Platz werden ausgeblendet.

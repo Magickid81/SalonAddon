@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.6 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.7 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -45,7 +45,7 @@ Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es w
 
 Taschen werden beim Öffnen des Salon-Fensters oder mit „Bestand prüfen“ eingelesen. Die persönliche Bank wird beim Bankbesuch in kleinen Paketen erfasst. Angezeigt wird der letzte vollständige Bankstand mit Zeitangabe. Berufsscans und native Kategorieabfragen sind auf ein geöffnetes Salon-Fenster beschränkt und werden in kurzen Paketen ausgeführt. Der gedrosselte Gildenaustausch läuft auch bei geschlossenem Salon-Fenster, solange WoW läuft. Er überträgt ausdrücklich veröffentlichte Rezeptangebote und deren Rücknahme; Empfänger speichern sie lokal. Falls beim Angebot niemand online ist, erfolgt die erste Übertragung bei gemeinsamer Onlinezeit.
 
-Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein kleines Addonfenster angekündigt; der Reiter Aufträge und der Minimap-Knopf zeigen offene neue Aufträge. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
+Neue Bestellungen und alle übermittelten Auftragsstatuswechsel werden durch eine rote Markierung mit der Anzahl ungelesener Aufträge am Minimap-Knopf angezeigt. Ein Klick öffnet den Reiter Aufträge und bestätigt die dort angezeigten Meldungen als gelesen. Die Markierung bleibt bis dahin auch nach einem Reload erhalten. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
 
 ## Verzauberungen
 
