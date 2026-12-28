@@ -29,6 +29,36 @@ function S.scan()
     return true
 end
 
+local function dayKey(value)
+    return value.year*10000+value.month*100+value.day
+end
+
+function S.checkLoginReminders()
+    if not S.ready or not S.loginReminderDeadline or GetTime()>S.loginReminderDeadline
+        or GetTime()<(S.loginReminderAt or 0) or not G.key or not S.Access.can("calendarRead") then return end
+    local data=S.character.guildData[G.key];data.reminders=data.reminders or {}
+    local now=time();local today=date("*t",now)
+    local tomorrow=date("*t",time({year=today.year,month=today.month,day=today.day+1,hour=12,min=0,sec=0}))
+    local todayKey,tomorrowKey=dayKey(today),dayKey(tomorrow)
+    for id,record in pairs(data.reminders) do
+        if (record.expiresAt or 0)<now then data.reminders[id]=nil end
+    end
+    for _,event in ipairs(S.Model.events(G.profiles(),now)) do
+        if event.kind=="RAID" or event.kind=="EVENT" then
+            local eventKey=dayKey(date("*t",event.startAt))
+            local phase=eventKey==todayKey and "today" or eventKey==tomorrowKey and "before" or nil
+            if phase then
+                local record=data.reminders[event.id]
+                if not record or record.day~=eventKey then record={day=eventKey};data.reminders[event.id]=record end
+                if not record[phase] then
+                    record[phase]=true;record.expiresAt=event.startAt+172800
+                    U.calendarWarning(event,phase)
+                end
+            end
+        end
+    end
+end
+
 local function login()
     SalonAddonDB=type(SalonAddonDB)=="table" and SalonAddonDB or {}
     S.db=SalonAddonDB
@@ -45,10 +75,13 @@ local function login()
     S.character.professions=S.character.professions or {}
     local registration=C.call(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix,G.prefix)
     G.registered=registration==true or registration==0 or registration==1
+    local calendarRegistration=C.call(C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix,G.calendarPrefix)
+    G.calendarRegistered=calendarRegistration==true or calendarRegistration==0 or calendarRegistration==1
     C.refreshProfessions(S.character);G.context();U.minimap()
     S.Workshop.login()
     C.call(C_GuildInfo and C_GuildInfo.GuildRoster)
     S.ready=true;G.schedule(5+math.random()*30);S.Workshop.scheduleCategoryLookup()
+    S.loginReminderAt=GetTime()+2;S.loginReminderDeadline=GetTime()+120
     SlashCmdList.SALONADDON=function() U.toggle() end
     SLASH_SALONADDON1="/salon"
     SLASH_SALONADDON2="/salonaddon"
@@ -91,6 +124,9 @@ end)
 frame:SetScript("OnUpdate",function(_,elapsed)
     if not S.ready then return end
     G.tick(elapsed)
+    if S.loginReminderAt and GetTime()>=S.loginReminderAt then
+        S.checkLoginReminders();S.loginReminderAt=nil
+    end
     if S.bankOpen then C.tickBankRecipes() end
     local shown=U.frame and U.frame:IsShown()
     if shown then

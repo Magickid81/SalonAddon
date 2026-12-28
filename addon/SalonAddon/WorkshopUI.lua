@@ -157,6 +157,15 @@ function U.workshopPage(page)
     page.withdraw=button(page,688,441,302,34,"Angebot zurückziehen",function()
         status(T.withdrawRecipeOffer(page.selected))
     end)
+    page.withdrawNeed=button(page,450,350,260,32,"Eigenes Gesuch zurückziehen",function()
+        page.materialSelection=nil;status(T.withdrawMaterialNeed(page.selected))
+    end)
+    page.withdrawNeedPlan=button(page,720,350,270,32,"Skillplan zurückziehen",function()
+        page.materialSelection=nil;status(T.withdrawSkillPlanNeeds(page.needPlanKey))
+    end)
+    page.withdrawSkill=button(page,688,441,302,34,"Skillplan zurückziehen",function()
+        status(T.withdrawSkillPlanNeeds(page.needPlanKey))
+    end)
     page.action=button(page,688,487,302,34,"Bestellen",function()
         local qty=tonumber(page.quantity:GetText())
         if page.mode=="CRAFT" and page.activeCrafter and page.selected then
@@ -216,7 +225,7 @@ function U.updateWorkshop(page)
         label=function(r)local n=0;for _ in pairs(r.people) do n=n+1 end;return r.name.."\n"..n.." "..(n==1 and "Gesuch" or "Gesuche") end
         local exact=itemFromQuery(query)
         if #rows==0 and exact then rows[1]={itemID=exact,name=C.itemName(exact),people={}} end
-        page.hint:SetText("Nur veröffentlichte Materialgesuche. Eigenen Bedarf kannst du rechts melden.")
+        page.hint:SetText("Nur veröffentlichte Gesuche. Material auswählen, um eigenen Bedarf zu melden oder zurückzuziehen.")
     end
     local categories=T.categoryIndex()
     local function paths(row)
@@ -233,7 +242,9 @@ function U.updateWorkshop(page)
     local noteVisible=item~=nil and mode=="MATERIALS"
     page.quantity:SetShown(quantityVisible);page.quantity.hint:SetShown(quantityVisible)
     page.note:SetShown(noteVisible);page.note.hint:SetShown(noteVisible)
-    page.action:Hide();page.withdraw:Hide();page.activeCrafter=nil
+    page.action:Hide();page.withdraw:Hide();page.withdrawNeed:Hide();page.withdrawNeedPlan:Hide();page.withdrawSkill:Hide()
+    page.needPlanKey=nil;page.activeCrafter=nil
+    page.materials.scroll:SetHeight(174)
     page.info.scroll:SetHeight(300);page.info.scroll:Show()
     if not item then
         if mode=="MATERIALS" then page.materialSelection=nil end
@@ -245,7 +256,7 @@ function U.updateWorkshop(page)
                 empty="Keine passenden ungebundenen Rezeptgegenstände in deinen erfassten Taschen oder deiner persönlichen Bank. Beim Öffnen des Addons werden die Taschen geprüft. Bankbestand beim Bankbesuch erfassen."
             else empty="Keine passenden veröffentlichten Rezeptangebote empfangen. Gildenabgleich starten." end
         end
-        page.info:set(#rows==0 and empty or mode=="MATERIALS" and "Material links auswählen, um Empfänger und gesuchte Mengen zu sehen." or mode=="SKILL" and "Eigenes Skill-Rezept links auswählen." or "Wähle links einen Eintrag aus.")
+        page.info:set(#rows==0 and empty or mode=="MATERIALS" and "Material links auswählen. Dort kannst du auch eigene Gesuche einzeln oder als Skillplan zurückziehen." or mode=="SKILL" and "Eigenes Skill-Rezept links auswählen." or "Wähle links einen Eintrag aus.")
         return
     end
     U.setItem(page.product,item.itemID or item.output);page.product.title:SetText(item.name)
@@ -293,6 +304,11 @@ function U.updateWorkshop(page)
             page.mode="MATERIALS";page.search:SetText("item:"..id);page.selected=id;U.dirty=true
         end
         page.quantity.hint:SetText("Geplante Herstellungen");page.quantity:Show();page.quantity.hint:Show();page.action:Show();page.action.label:SetText("Fehlende Materialien melden")
+        local key=T.skillPlanKey(item);local n=T.skillPlanNeedCount(key)
+        if n>0 then
+            page.needPlanKey=key;page.withdrawSkill.label:SetText("Skillplan zurückziehen ("..n..")")
+            page.materials.scroll:SetHeight(142);page.withdrawSkill:Show()
+        end
         return
     elseif mode=="MATERIALS" then
         local people={};for _,p in pairs(item.people) do people[#people+1]=p end
@@ -304,14 +320,22 @@ function U.updateWorkshop(page)
             lines[#lines+1]=""
         end
         if #people==0 then lines[#lines+1]="Niemand hat dieses Material angefragt." end
+        local own=item.people[S.me]
         if page.materialSelection~=item.itemID then
             page.materialSelection=item.itemID
-            local own=item.people[S.me]
             page.quantity:SetText(own and tostring(own.amount) or "")
             page.note:SetText(own and own.note or "")
         end
-        page.info.scroll:SetHeight(216);page.info:set(table.concat(lines,"\n"))
-        page.quantity.hint:SetText("Gesuchte Menge (0 = löschen)");page.quantity:Show();page.quantity.hint:Show();page.note:Show();page.note.hint:Show();page.action:Show();page.action.label:SetText("Eigenen Materialbedarf melden")
+        if own then
+            page.withdrawNeed:Show()
+            local key,n=T.needSkillPlan(item.itemID)
+            if n>1 then
+                page.needPlanKey=key;page.withdrawNeedPlan.label:SetText("Skillplan zurückziehen ("..n..")");page.withdrawNeedPlan:Show()
+            end
+        end
+        page.info.scroll:SetHeight(own and 165 or 216);page.info:set(table.concat(lines,"\n"))
+        page.quantity.hint:SetText("Gesuchte Menge");page.quantity:Show();page.quantity.hint:Show();page.note:Show();page.note.hint:Show();page.action:Show()
+        page.action.label:SetText(own and "Gesuch aktualisieren" or "Eigenen Materialbedarf melden")
         return
     end
     page.crafterIndex=math.max(1,math.min(#item.crafters,page.crafterIndex));local crafter=item.crafters[page.crafterIndex]

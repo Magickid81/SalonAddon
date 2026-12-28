@@ -176,7 +176,7 @@ local function settingsPage(page)
     end
     page.share=button(page,25,217,612,36,"",function()
         S.db.settings.share=not S.db.settings.share
-        if S.db.settings.share then G.request() else G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil;S.Workshop.context(G.key) end
+        if S.db.settings.share then G.request() else G.queue={};G.queueIndex=1;G.transfers={};G.sendAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={};G.calendarAt=nil;S.Workshop.context(G.key) end
         U.dirty=true
     end)
     text(page,25,272,930,84,"Geteilt werden: Charaktername, Berufsdaten, Rezepte und Herstellmaterial, gemeldete Materialgesuche, Auftragsdaten, Kalendertermine und Anmeldungen. Der Austausch erfolgt unsichtbar innerhalb der Gilde. Persönliche Taschen- und Bankbestände, Gold und Chattexte bleiben lokal.",muted,14)
@@ -185,7 +185,7 @@ local function settingsPage(page)
     end)
     button(page,342,383,295,34,"Empfangene Gildendaten löschen",function()
         if G.key then
-            local guild=S.db.guilds[G.key];guild.members={}
+            local guild=S.db.guilds[G.key];guild.members={};guild.calendars={}
             if guild.workshop then guild.workshop.catalogs={};guild.workshop.orders={};guild.workshop.categories={};guild.workshop.offers={} end
             S.Workshop.invalidateCategories(false)
         end
@@ -357,40 +357,240 @@ function U.update()
 end
 
 local monthNames={"Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"}
+local normalBorder={.30,.29,.26}
+local function dayKey(day) return day.year*10000+day.month*100+day.day end
+local function dateBounds()
+    local now=time()
+    return date("*t",now),date("*t",now+90*86400)
+end
+local function closePickers(f)
+    f.datePicker:Hide();f.timePicker:Hide();f.instancePicker:Hide();f.kindInput.menu:Hide();f.capacityInput.menu:Hide()
+end
+local function selectedDateText(f)
+    return string.format("%02d.%02d.%04d",f.day,f.month,f.year)
+end
+local function selectedTimeText(f)
+    return string.format("%02d:%02d",f.hour,f.minute)
+end
+local function updateTimePicker(f)
+    f.timeButton.label:SetText(selectedTimeText(f).."  v")
+    f.timePicker.preview:SetText(selectedTimeText(f))
+    for _,b in ipairs(f.timePicker.hours) do b:SetBackdropBorderColor(unpack(b.value==f.hour and gold or normalBorder)) end
+    for _,b in ipairs(f.timePicker.minutes) do b:SetBackdropBorderColor(unpack(b.value==f.minute and gold or normalBorder)) end
+end
+local function updateDatePicker(f)
+    local p=f.datePicker
+    p.heading:SetText(monthNames[p.month].." "..p.year)
+    local days,offset=M.month(p.year,p.month)
+    local first,last=dateBounds()
+    local month=p.year*12+p.month
+    p.prev:SetEnabled(month>first.year*12+first.month)
+    p.next:SetEnabled(month<last.year*12+last.month)
+    for i,b in ipairs(p.cells) do
+        local day=i-offset;b.day=day>=1 and day<=days and day or nil
+        b:SetShown(b.day~=nil)
+        if b.day then
+            local key=p.year*10000+p.month*100+b.day
+            local valid=key>=dayKey(first) and key<=dayKey(last)
+            b:SetEnabled(valid);b.label:SetText(tostring(b.day));b.label:SetTextColor(unpack(valid and white or muted))
+            b:SetBackdropBorderColor(unpack(p.year==f.year and p.month==f.month and b.day==f.day and gold or normalBorder))
+        end
+    end
+end
+local function createDatePicker(f)
+    local p=panel(f,30,192,300,280);p:SetFrameStrata("FULLSCREEN_DIALOG");p:SetClampedToScreen(true);p:EnableMouse(true)
+    local function move(delta)
+        p.month=p.month+delta
+        if p.month==0 then p.month=12;p.year=p.year-1 elseif p.month==13 then p.month=1;p.year=p.year+1 end
+        updateDatePicker(f)
+    end
+    p.prev=button(p,8,7,36,28,"<",function() move(-1) end)
+    p.heading=text(p,54,13,192,24,"",gold,15);p.heading:SetJustifyH("CENTER")
+    p.next=button(p,256,7,36,28,">",function() move(1) end)
+    for i,day in ipairs({"Mo","Di","Mi","Do","Fr","Sa","So"}) do
+        local label=text(p,9+(i-1)*40,47,38,19,day,muted,12);label:SetJustifyH("CENTER")
+    end
+    p.cells={}
+    for i=1,42 do
+        local b=button(p,9+((i-1)%7)*40,69+math.floor((i-1)/7)*32,38,30,"",function(self)
+            if not self.day or not self:IsEnabled() then return end
+            f.year=p.year;f.month=p.month;f.day=self.day
+            f.dateButton.label:SetText(selectedDateText(f).."  v")
+            f.validation:SetText("");p:Hide()
+        end)
+        p.cells[i]=b
+    end
+    p:Hide();return p
+end
+local function createTimePicker(f)
+    local p=panel(f,285,192,320,290);p:SetFrameStrata("FULLSCREEN_DIALOG");p:SetClampedToScreen(true);p:EnableMouse(true)
+    text(p,10,9,180,22,"Uhrzeit auswählen",gold,15)
+    p.preview=text(p,218,9,90,22,"",gold,15);p.preview:SetJustifyH("RIGHT")
+    text(p,10,35,100,18,"Stunden",muted,12)
+    p.hours={}
+    for hour=0,23 do
+        local b=button(p,10+(hour%6)*50,54+math.floor(hour/6)*27,46,25,string.format("%02d",hour),function(self)
+            f.hour=self.value;f.validation:SetText("");updateTimePicker(f)
+        end)
+        b.value=hour;p.hours[#p.hours+1]=b
+    end
+    text(p,10,166,100,18,"Minuten",muted,12)
+    p.minutes={}
+    for i=0,11 do
+        local b=button(p,10+(i%6)*50,185+math.floor(i/6)*27,46,25,string.format("%02d",i*5),function(self)
+            f.minute=self.value;f.validation:SetText("");updateTimePicker(f)
+        end)
+        b.value=i*5;p.minutes[#p.minutes+1]=b
+    end
+    local function fine(delta)
+        local minutes=(f.hour*60+f.minute+delta)%1440
+        f.hour=math.floor(minutes/60);f.minute=minutes%60;f.validation:SetText("");updateTimePicker(f)
+    end
+    button(p,10,251,64,28,"-1 Min.",function() fine(-1) end)
+    button(p,80,251,64,28,"+1 Min.",function() fine(1) end)
+    button(p,170,251,138,28,"Übernehmen",function() p:Hide() end)
+    p:Hide();return p
+end
+local function updateInstancePicker(f)
+    local p=f.instancePicker
+    local rows=C.instanceCatalog(f.kind)
+    p.page=math.max(1,math.min(p.page,math.max(1,math.ceil((#rows+1)/8))))
+    p.count:SetText(p.page.." / "..math.max(1,math.ceil((#rows+1)/8)))
+    for i,b in ipairs(p.rows) do
+        local n=(p.page-1)*8+i
+        local instance=rows[n]
+        b.instance=instance;b.custom=n==#rows+1
+        b:SetShown(instance~=nil or b.custom)
+        if instance then
+            b.icon:SetTexture(instance.icon);b.icon:Show()
+            b.label:SetText(instance.name.." · "..instance.capacity.." Spieler")
+        elseif b.custom then b.icon:Hide();b.label:SetText("Andere Instanz") end
+    end
+end
+local function updateEventKind(f)
+    local custom=f.kind=="EVENT" or f.customInstance
+    f.instanceButton:SetShown(f.kind~="EVENT")
+    f.instanceLabel:SetShown(f.kind~="EVENT")
+    f.titleInput:SetShown(custom);f.titleInput.hint:SetShown(custom)
+    f.capacityInput:SetShown(f.kind~="EVENT" and custom);f.capacityLabel:SetShown(f.kind~="EVENT" and custom)
+    f.titleInput.hint:SetText(f.kind=="EVENT" and "Eventtitel" or "Name der Instanz")
+    f.kindInput.label:SetText(M.kinds[f.kind].."  v")
+    f.instanceLabel:SetText(f.kind=="RAID" and "Schlachtzug" or "Dungeon")
+    local instance=f.instance
+    f.instanceButton.label:SetText(instance and (instance.name.." · "..instance.capacity.." Spieler  v") or f.customInstance and "Andere Instanz  v" or "Bitte Instanz auswählen  v")
+    f.capacityInput:setOptions(f.kind=="RAID" and {{label="10 Spieler",value=10},{label="20 Spieler",value=20},{label="40 Spieler",value=40}}
+        or {{label="5 Spieler",value=5},{label="10 Spieler",value=10}})
+    f.capacityInput.label:SetText(tostring(f.capacity or (f.kind=="RAID" and 40 or 5)).." Spieler  v")
+    f.instanceInfo:SetShown(instance~=nil and f.kind~="EVENT")
+    if instance then
+        local reserve=f.kind=="RAID" and 5 or 2
+        f.instanceInfo:SetText(instance.capacity.." reguläre Plätze · "..reserve.." Reserve"
+            ..(f.kind=="DUNGEON" and instance.capacity==5 and "\n1 Tank · 1 Heiler · 3 Schaden" or ""))
+    end
+end
+local function createInstancePicker(f)
+    local p=panel(f,206,125,404,366);p:SetFrameStrata("FULLSCREEN_DIALOG");p:SetClampedToScreen(true);p:EnableMouse(true)
+    p.page=1;p.rows={}
+    for i=1,8 do
+        local b=button(p,8,8+(i-1)*39,386,36,"",function(self)
+            f.instance=self.instance;f.customInstance=self.custom==true
+            if self.instance then f.capacity=self.instance.capacity
+            else f.capacity=f.kind=="RAID" and 40 or 5;f.titleInput:SetText("") end
+            f.validation:SetText("");p:Hide();updateEventKind(f)
+        end)
+        b.icon=image(b,5,4,28,28,"Interface\\Icons\\INV_Sword_04")
+        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",39,-8);b.label:SetSize(338,24);b.label:SetJustifyH("LEFT")
+        p.rows[i]=b
+    end
+    button(p,8,327,54,30,"<",function() p.page=p.page-1;updateInstancePicker(f) end)
+    p.count=text(p,83,334,234,22,"",muted,12);p.count:SetJustifyH("CENTER")
+    button(p,340,327,54,30,">",function() p.page=p.page+1;updateInstancePicker(f) end)
+    p:Hide();return p
+end
+
 function U.openEventEditor(day,event)
     if not G.key then S.status("Für Gildentermine musst du in einer Gilde sein.");return end
     if not S.Access.can("calendarWrite") then S.status("Dein Gildenrang hat kein Schreibrecht für Termine.");return end
     if not U.editor then
         local f=CreateFrame("Frame",nil,U.frame,"BackdropTemplate")
-        U.editor=f;f:SetSize(650,392);f:SetPoint("CENTER");f:SetFrameStrata("DIALOG");f:EnableMouse(true)
+        U.editor=f;f:SetSize(650,430);f:SetPoint("CENTER");f:SetFrameStrata("DIALOG");f:EnableMouse(true)
         paint(f,.045,.065,.105)
-        f.heading=text(f,24,20,580,30,"Termin anlegen",gold,20)
-        f.titleInput=edit(f,30,95,580,"Titel / Dungeon / Raid",80)
-        f.dateInput=edit(f,30,164,300,"TT.MM.JJJJ HH:MM (lokale Zeit)",16)
-        f.kindInput=dropdown(f,354,163,256,function(value) f.kind=value end)
-        f.kindInput:setOptions({{label="Dungeon",value="DUNGEON"},{label="Raid",value="RAID"},{label="Event",value="EVENT"}})
-        f.noteInput=edit(f,30,237,580,"Hinweis (optional)",180)
-        button(f,30,314,280,36,"Speichern",function()
-            local when=C.parseDate(f.dateInput:GetText(),time())
-            if not when then S.status("Gültigen zukünftigen Termin als TT.MM.JJJJ HH:MM eintragen.");return end
-            local ok,notice
-            if f.eventID then ok,notice=G.updateEvent(f.eventID,f.titleInput:GetText(),when,f.noteInput:GetText(),f.kind)
-            else ok,notice=G.createEvent(f.titleInput:GetText(),when,f.noteInput:GetText(),f.kind) end
-            S.status(notice);if ok then f:Hide() end
+        f.heading=text(f,24,20,390,30,"Termin anlegen",gold,20)
+        text(f,30,69,166,20,"Terminart",muted,12)
+        f.kindInput=dropdown(f,30,91,165,function(value)
+            f.kind=value;f.instance=nil;f.customInstance=false;f.titleInput:SetText("");f.capacity=value=="RAID" and 40 or 5
+            f.validation:SetText("");updateEventKind(f)
         end)
-        button(f,330,314,280,36,"Abbrechen",function() f:Hide() end)
+        f.kindInput:setOptions({{label="Dungeon",value="DUNGEON"},{label="Raid",value="RAID"},{label="Event",value="EVENT"}})
+        f.instanceLabel=text(f,212,69,398,20,"Dungeon",muted,12)
+        f.instanceButton=button(f,212,91,398,32,"Instanz auswählen  v",function()
+            local visible=f.instancePicker:IsShown();closePickers(f)
+            if not visible then f.instancePicker.page=1;updateInstancePicker(f);f.instancePicker:Show() end
+        end)
+        f.titleInput=edit(f,30,155,400,"Titel",80)
+        f.capacityLabel=text(f,446,136,164,18,"Gruppengröße",muted,12)
+        f.capacityInput=dropdown(f,446,155,164,function(value) f.capacity=value end)
+        f.instanceInfo=text(f,30,136,580,42,"",muted,13)
+        text(f,30,199,245,20,"Datum",muted,12)
+        f.dateButton=button(f,30,219,245,32,"Datum wählen  v",function()
+            local visible=f.datePicker:IsShown();closePickers(f)
+            if not visible then
+                f.datePicker.year=f.year;f.datePicker.month=f.month
+                updateDatePicker(f);f.datePicker:Show()
+            end
+        end)
+        text(f,290,199,200,20,"Uhrzeit (lokale Zeit)",muted,12)
+        f.timeButton=button(f,290,219,150,32,"Uhrzeit wählen  v",function()
+            local visible=f.timePicker:IsShown();closePickers(f)
+            if not visible then updateTimePicker(f);f.timePicker:Show() end
+        end)
+        f.noteInput=edit(f,30,290,580,"Hinweis (optional)",180)
+        f.validation=text(f,30,330,580,26,"",muted,12)
+        f.datePicker=createDatePicker(f);f.timePicker=createTimePicker(f);f.instancePicker=createInstancePicker(f)
+        -- Popups sit immediately below their corresponding fields, above the editor.
+        f.datePicker:ClearAllPoints();f.datePicker:SetPoint("TOPLEFT",f.dateButton,"BOTTOMLEFT",0,-3)
+        f.timePicker:ClearAllPoints();f.timePicker:SetPoint("TOPLEFT",f.timeButton,"BOTTOMLEFT",0,-3)
+        for _,field in ipairs({f.kindInput,f.capacityInput}) do
+            field:SetScript("OnClick",function(self)
+                local visible=self.menu:IsShown();closePickers(f);self.menu:SetShown(not visible)
+            end)
+        end
+        f.save=button(f,30,374,280,36,"Speichern",function()
+            local when=C.parseDate(selectedDateText(f).." "..selectedTimeText(f),time())
+            if not when then f.validation:SetText("Bitte einen zukünftigen Termin innerhalb der nächsten 90 Tage wählen.");return end
+            local title=f.instance and f.instance.name or f.titleInput:GetText()
+            if f.kind~="EVENT" and not f.instance and not f.customInstance then
+                f.validation:SetText("Bitte zuerst eine Instanz auswählen.");return
+            end
+            local id=f.instance and f.instance.id
+            local ok,notice
+            if f.eventID then ok,notice=G.updateEvent(f.eventID,title,when,f.noteInput:GetText(),f.kind,id,f.capacity)
+            else ok,notice=G.createEvent(title,when,f.noteInput:GetText(),f.kind,id,f.capacity) end
+            S.status(notice)
+            if ok then f:Hide() else f.validation:SetText(notice) end
+        end)
+        button(f,330,374,280,36,"Abbrechen",function() f:Hide() end)
         f:SetScript("OnHide",function()
-            f.titleInput:ClearFocus();f.dateInput:ClearFocus();f.noteInput:ClearFocus();f.kindInput.menu:Hide()
+            f.titleInput:ClearFocus();f.noteInput:ClearFocus();closePickers(f)
         end)
     end
     local f=U.editor
     f.eventID=event and event.id;f.kind=event and event.kind or "DUNGEON"
+    f.instance=event and C.calendarInstance(f.kind,event.instanceID,event.title) or nil
+    f.customInstance=event~=nil and f.kind~="EVENT" and not f.instance
+    f.capacity=event and event.capacity or (f.kind=="RAID" and 40 or 5)
     f.heading:SetText(event and "Eigenen Termin bearbeiten" or "Termin anlegen")
     f.titleInput:SetText(event and event.title or "")
     f.noteInput:SetText(event and event.note or "")
-    f.dateInput:SetText(event and date("%d.%m.%Y %H:%M",event.startAt)
-        or string.format("%02d.%02d.%04d 20:00",day.day,day.month,day.year))
-    f.kindInput.label:SetText(M.kinds[f.kind].."  v")
+    local today,last=dateBounds();local chosenDay=event and date("*t",event.startAt) or day or today
+    if not event and (dayKey(chosenDay)<dayKey(today) or dayKey(chosenDay)>dayKey(last)) then chosenDay=today end
+    f.year=chosenDay.year;f.month=chosenDay.month;f.day=chosenDay.day
+    f.hour=event and chosenDay.hour or 20;f.minute=event and chosenDay.min or 0
+    if not event and dayKey(chosenDay)==dayKey(today) and today.hour*60+today.min>=1200 then
+        local later=date("*t",time()+3600);f.year=later.year;f.month=later.month;f.day=later.day;f.hour=later.hour;f.minute=later.min
+    end
+    f.dateButton.label:SetText(selectedDateText(f).."  v");updateTimePicker(f);updateEventKind(f)
+    f.validation:SetText("");closePickers(f)
     U.addEditorDelete();U.deleteEventButton:SetShown(f.eventID~=nil)
     f:Show()
 end
@@ -417,6 +617,20 @@ function U.calendarPage(page)
             if self.day then page.day=self.day;page.selected=nil;page.eventPage=1;U.dirty=true end
         end)
         b.label:SetJustifyH("LEFT");b.label:SetJustifyV("TOP");b.label:SetFont(STANDARD_TEXT_FONT,12)
+        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",6,-5);b.label:SetSize(72,29)
+        b.icons={}
+        for n=1,3 do
+            local icon=CreateFrame("Button",nil,b);icon:SetPoint("TOPLEFT",6+(n-1)*24,-36);icon:SetSize(21,21)
+            icon.texture=icon:CreateTexture(nil,"ARTWORK");icon.texture:SetAllPoints(icon)
+            icon:SetScript("OnClick",function(self)
+                if self.event and b.day then page.day=b.day;page.selected=self.event.id;page.eventPage=1;U.dirty=true end
+            end)
+            icon:SetScript("OnEnter",function(self)
+                if self.event then GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetText(self.event.title);GameTooltip:AddLine(stamp(self.event.startAt));GameTooltip:Show() end
+            end)
+            icon:SetScript("OnLeave",function() GameTooltip:Hide() end)
+            icon:Hide();b.icons[n]=icon
+        end
         page.cells[i]=b
     end
     text(page,8,501,600,35,"Dungeon · Raid · Event  |  Alle Zeiten sind lokale PC-Zeit.\nTermine bleiben bis 24 Stunden nach Beginn sichtbar.",muted,12)
@@ -424,7 +638,8 @@ function U.calendarPage(page)
     page.eventRows={}
     for i=1,3 do
         local b=button(page,646,55+(i-1)*38,350,35,"",function(self) page.selected=self.event.id;U.dirty=true end)
-        b.label:SetJustifyH("LEFT");page.eventRows[i]=b
+        b.label:SetJustifyH("LEFT");b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",38,-8);b.label:SetSize(302,27)
+        b.icon=image(b,5,4,27,27,"Interface\\Icons\\INV_Sword_04");page.eventRows[i]=b
     end
     button(page,646,178,42,28,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
     page.eventCount=text(page,706,186,230,22,"",muted,12)
@@ -432,7 +647,7 @@ function U.calendarPage(page)
     page.detail=scrollText(page,646,222,330,215)
     for i,role in ipairs({"TANK","HEALER","DAMAGER"}) do
         button(page,646+(i-1)*119,450,112,30,roleNames[role],function()
-            if not G.signup(page.selected,role) then S.status("Zuerst einen aktuellen Gildentermin auswählen.") end
+            local _,notice=G.signup(page.selected,role);S.status(notice)
         end)
     end
     button(page,646,492,112,30,"Neu",function()
@@ -441,10 +656,11 @@ function U.calendarPage(page)
     page.edit=button(page,765,492,112,30,"Bearbeiten",function()
         if page.selectedEvent and page.selectedEvent.owner==S.me then U.openEventEditor(nil,page.selectedEvent) end
     end)
-    button(page,884,492,112,30,"Abmelden",function() G.signup(page.selected,nil) end)
+    button(page,884,492,112,30,"Abmelden",function() local _,notice=G.signup(page.selected,nil);S.status(notice) end)
 end
 
 function U.updateCalendar(page)
+    C.instanceCatalog("DUNGEON")
     page.heading:SetText(monthNames[page.month].." "..page.year)
     page.dayHeading:SetText(string.format("%02d.%02d.%04d",page.day,page.month,page.year))
     local monthEvents,dayEvents={},{}
@@ -464,6 +680,11 @@ function U.updateCalendar(page)
             b.label:SetText(day..(count>0 and ("\n"..count.." Termin"..(count==1 and "" or "e")) or ""))
             b:SetBackdropBorderColor(unpack(day==page.day and gold or {.20,.24,.31}))
         end
+        for n,icon in ipairs(b.icons) do
+            local event=b.day and monthEvents[b.day] and monthEvents[b.day][n]
+            icon.event=event;icon:SetShown(event~=nil)
+            if event then icon.texture:SetTexture(C.calendarIcon(event)) end
+        end
     end
     page.eventPage=math.min(page.eventPage,math.max(1,math.ceil(#dayEvents/3)))
     page.eventCount:SetText(#dayEvents.." Termine · "..page.eventPage.." / "..math.max(1,math.ceil(#dayEvents/3)))
@@ -473,11 +694,29 @@ function U.updateCalendar(page)
     page.selectedEvent=selected;page.edit:SetShown(selected~=nil and selected.owner==S.me)
     for i,b in ipairs(page.eventRows) do
         local event=dayEvents[(page.eventPage-1)*3+i];b.event=event;b:SetShown(event~=nil)
-        if event then b.label:SetText(date("%H:%M",event.startAt).." · "..M.kinds[event.kind].." · "..event.title) end
+        if event then
+            b.icon:SetTexture(C.calendarIcon(event))
+            b.label:SetText(date("%H:%M",event.startAt).." · "..event.title)
+        end
     end
     if not selected then page.detail:set("Kein Termin an diesem Tag.\n\nMit „Neu“ einen Dungeon, Raid oder ein anderes Gildenevent eintragen. Im Kalender einen Tag auswählen, um dessen Termine zu sehen.");return end
-    local lines={selected.title,M.kinds[selected.kind].." · "..stamp(selected.startAt),"Ersteller: "..selected.owner,selected.note,"","Anmeldungen:"}
-    for _,signup in ipairs(selected.signups) do lines[#lines+1]=roleNames[signup.role].." · "..signup.name end
+    local lines={selected.title,M.kinds[selected.kind].." · "..stamp(selected.startAt),"Ersteller: "..selected.owner,selected.note,""}
+    if selected.capacity then
+        lines[#lines+1]=selected.mainCount.."/"..selected.capacity.." Plätze · "..selected.reserveCount.."/"..selected.reserveLimit.." Reserve"
+        if selected.kind=="DUNGEON" and selected.capacity==5 then
+            local r=selected.roleCounts
+            lines[#lines+1]="Tank "..r.TANK.."/1 · Heiler "..r.HEALER.."/1 · Schaden "..r.DAMAGER.."/3"
+        end
+    else lines[#lines+1]=selected.mainCount.." angemeldet" end
+    for _,state in ipairs({{"main","Teilnehmer"},{"reserve","Reserve"},{"overflow","Ohne Zusage"}}) do
+        local added=false
+        for _,signup in ipairs(selected.signups) do
+            if signup.status==state[1] then
+                if not added then lines[#lines+1]="";lines[#lines+1]=state[2]..":";added=true end
+                lines[#lines+1]=roleNames[signup.role].." · "..signup.name
+            end
+        end
+    end
     lines[#lines+1]="";lines[#lines+1]="Zum Löschen eines eigenen Termins „Bearbeiten“ öffnen."
     page.detail:set(table.concat(lines,"\n"))
     -- Editor offers deletion only for the current character's own event.
@@ -491,6 +730,35 @@ function U.addEditorDelete()
     end)
     U.deleteEventButton=b
     U.editor:HookScript("OnShow",function() b:SetShown(U.editor.eventID~=nil) end)
+end
+
+function U.calendarWarning(event,phase)
+    U.calendarWarnings=U.calendarWarnings or {}
+    U.calendarWarnings[#U.calendarWarnings+1]={event=event,phase=phase}
+    if not U.calendarWarningFrame then
+        local f=CreateFrame("Frame",nil,UIParent,"BackdropTemplate")
+        U.calendarWarningFrame=f;f:SetSize(710,104);f:SetPoint("TOP",UIParent,"TOP",0,-150)
+        f:SetFrameStrata("FULLSCREEN_DIALOG");f:SetClampedToScreen(true);paint(f,.06,.035,.06,.94)
+        f.icon=image(f,18,18,68,68)
+        f.title=text(f,104,13,580,30,"",gold,21)
+        f.message=text(f,104,47,580,48,"",white,17)
+        f:Hide()
+        function f:nextWarning()
+            local notice=table.remove(U.calendarWarnings,1)
+            if not notice then self:Hide();self:SetScript("OnUpdate",nil);return end
+            local e=notice.event
+            self.icon:SetTexture(C.calendarIcon(e))
+            self.title:SetText((e.kind=="RAID" and "RAID" or "GILDENEVENT")..(notice.phase=="today" and " HEUTE" or " MORGEN"))
+            self.message:SetText(e.title.."\n"..stamp(e.startAt))
+            self.remaining=8;self:Show()
+            self:SetScript("OnUpdate",function(frame,elapsed)
+                frame.remaining=frame.remaining-elapsed
+                if frame.remaining<=0 then frame:nextWarning() end
+            end)
+        end
+    end
+    local f=U.calendarWarningFrame
+    if not f:IsShown() then f:nextWarning() end
 end
 
 function U.adminPage(page)

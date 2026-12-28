@@ -114,6 +114,54 @@ function W.decode(payload, guild, character, now)
     return profile
 end
 
+-- Separate compact calendar snapshots preserve the original profile wire
+-- format for members using older versions.
+function W.encodeCalendar(profile,guild,character,now)
+    local lines={}
+    row(lines,"H",1,guild,character,now,profile.calendarRevision or 0)
+    for id,event in pairs(profile.events or {}) do
+        row(lines,"E",id,event.title,event.startAt,event.note or "",event.kind or "DUNGEON",event.instanceID or 0,event.capacity or 0)
+    end
+    for id,role in pairs(profile.signups or {}) do
+        row(lines,"A",id,role,(profile.signupTimes or {})[id] or 0)
+    end
+    row(lines,"Z",#lines+1)
+    return table.concat(lines,"\n")
+end
+
+function W.decodeCalendar(payload,guild,character,now)
+    if type(payload)~="string" or #payload>40000 then return nil end
+    local profile={events={},signups={},signupTimes={}}
+    local index,ended,events,signups=0,false,0,0
+    for line in (payload.."\n"):gmatch("(.-)\n") do
+        index=index+1
+        if ended or index>115 then return nil end
+        local f=fields(line)
+        if index==1 then
+            local stamp,revision=tonumber(f[5]),tonumber(f[6])
+            if #f~=6 or f[1]~="H" or f[2]~="1" or f[3]~=guild or f[4]~=character or not M.number(stamp,1,now+300) or not M.number(revision,0,1000000000) then return nil end
+            profile.sentAt=stamp;profile.revision=revision
+        elseif f[1]=="E" then
+            local start,id,capacity=tonumber(f[4]),tonumber(f[7]),tonumber(f[8]);events=events+1
+            if #f~=8 or not M.kinds[f[6]] or events>12 or #f[2]>150
+                or f[2]:sub(1,#character+1)~=character..":" or profile.events[f[2]]
+                or #f[3]==0 or #f[3]>80 or #f[5]>180 or not M.number(start,1,now+90*86400)
+                or not M.number(id,0,10000000) or not M.number(capacity,0,40) then return nil end
+            profile.events[f[2]]={title=M.clean(f[3],80),startAt=start,note=M.clean(f[5],180),
+                kind=f[6],instanceID=id>0 and id or nil,capacity=capacity>0 and capacity or nil}
+        elseif f[1]=="A" then
+            local stamp=tonumber(f[4]);signups=signups+1
+            if #f~=4 or #f[2]>150 or #f[2]<3 or signups>100 or profile.signups[f[2]]
+                or not ({TANK=true,HEALER=true,DAMAGER=true})[f[3]] or not M.number(stamp,0,now+300) then return nil end
+            profile.signups[f[2]]=f[3];profile.signupTimes[f[2]]=stamp
+        elseif f[1]=="Z" then
+            if #f~=2 or tonumber(f[2])~=index then return nil end
+            ended=true
+        else return nil end
+    end
+    if ended then return profile end
+end
+
 function W.chunks(payload, token)
     if not payload or #payload > W.MAX_BYTES or not token:match("^[%w]+$") or #token > 24 then return nil end
     local count = math.ceil(#payload / 180)

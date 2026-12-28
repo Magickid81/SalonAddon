@@ -1,3 +1,11 @@
+# 0.6.0 – Kalender und Gesuche (lokale Testversion)
+
+- Einzelne eigene Materialgesuche und vollständige Skillpläne lassen sich ausdrücklich zurückziehen. Unabhängige Gesuche bleiben erhalten.
+- Termin-Editor mit Datumskalender, Uhrzeitauswahl und Instanzliste für die 28 verfügbaren Forever-Dungeons und drei aktuell freigegebenen Raids.
+- Kalender zeigt individuelle Instanzsymbole und die Gildenrose für Events.
+- Teilnehmergrenzen je Instanz, zwei Dungeon- und fünf Raid-Reserveplätze; Fünfer-Dungeons mit einem Tank, einem Heiler und drei Schaden. Nachrücken nach Anmeldezeitpunkt, gleichzeitige Anmeldungen werden zusammengeführt.
+- Raid-/Event-Bildschirmhinweis beim Login für Gildenmitglieder mit Kalender-Leserecht, einmal am Vortag und Veranstaltungstag.
+
 # 0.5.1 – Tatsächlicher Materialbedarf
 
 - „Wer braucht Material?“ zeigt ausschließlich ausdrücklich veröffentlichte Materialgesuche. Erfasste Rezepte erstellen keine Bedarfsannahmen. Ein neues Gesuch hat ein leeres Mengenfeld.

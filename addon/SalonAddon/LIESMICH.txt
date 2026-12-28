@@ -1,4 +1,4 @@
-Salon Addon 0.5.1 - lokale Testversion für WoW Forever (16001)
+Salon Addon 0.6.0 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -18,6 +18,7 @@ angeben und bestellen. Rezepte anbieten: ungebundene Gegenstände aus Tasche
 und persönlicher Bank, mögliche Empfänger finden und Angebote veröffentlichen
 oder zurückziehen. Wer braucht Material?: nur ausdrücklich gemeldete Gesuche.
 Meinen Beruf skillen: geprüfte Skill-Rezepte und geplante Herstellungen wählen.
+Eigenes Gesuch oder gesamten Skillplan mit dem Zurückziehen-Knopf entfernen.
 Ältere Skill-Daten durch einen neuen Berufsscan aktualisieren.
 Fehlende Materialien ausschließlich mit der Schaltfläche als Gesuch melden.
 Ein Material anklicken, um seinen Gildenbedarf zu sehen.
@@ -32,6 +33,12 @@ benötigen Version 0.2.0 und zeitweise gemeinsame Onlinezeiten für den Abgleich
 
 Verzauberungen: getragenen Gegenstand und Rezept auswählen. Das Addon zeigt
 Verzauberer und Materialliste. Platzvorschläge im Handelsfenster prüfen.
+
+Kalender: Datum und Uhrzeit auswählen, Dungeon/Raid aus der Instanzliste
+wählen oder eigenes Event anlegen. Dungeons: 2 Reserveplätze; Raids: 5.
+Fünfer-Dungeons: 1 Tank, 1 Heiler und 3 Schaden. Reserve rückt nach.
+Beim Login wird ein Raid-/Eventhinweis am Vortag und am Veranstaltungstag
+je einmal angezeigt (Kalender-Leserecht erforderlich).
 
 Installation/Updates für Mitglieder sind über CurseForge vorgesehen.
 Kein eigener Windows-Updater. CurseForge-Projektfreigabe steht noch aus.

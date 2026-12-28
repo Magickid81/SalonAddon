@@ -98,25 +98,111 @@ function M.eventID(owner, stamp, counter)
     return owner .. ":" .. stamp .. ":" .. counter
 end
 
+-- Forever's live Group Finder instance catalog, verified against build 71619.
+-- Names are localized with GetRealZoneText by the UI. Icons are fallback
+-- motifs for clients that do not return a native dungeon icon.
+M.instances={
+    DUNGEON={
+        {389,"Ragefireabgrund","Ragefire Chasm",5,13,"Spell_Fire_Fire"},
+        {3065,"Halle der Thane","The Hall of Thanes",5,13,"INV_Helmet_08"},
+        {2999,"Ruinen von Lordaeron","Ruins of Lordaeron",5,15,"Spell_Shadow_RaiseDead"},
+        {36,"Die Todesminen","Deadmines",5,16,"INV_Misc_Bandana_03"},
+        {43,"Die Höhlen des Wehklagens","Wailing Caverns",5,17,"Spell_Nature_CorrosiveBreath"},
+        {33,"Burg Shadowfang","Shadowfang Keep",5,18,"Ability_Hunter_Pet_Wolf"},
+        {48,"Tiefschwarze Grotte","Blackfathom Deeps",5,22,"Spell_Frost_SummonWaterElemental"},
+        {34,"Das Verlies","Stormwind Stockade",5,23,"INV_Misc_Key_03"},
+        {47,"Der Kral von Razorfen","Razorfen Kraul",5,24,"Ability_Hunter_Pet_Boar"},
+        {90,"Gnomeregan","Gnomeregan",5,25,"INV_Gizmo_02"},
+        {2998,"Ausgrabungsstätte: Sumpfland","Excavation Site: Wetlands",5,26,"INV_Misc_Pick_02"},
+        {2959,"Stadt Dalaran","City of Dalaran",5,28,"Spell_Arcane_Blink"},
+        {189,"Das Scharlachrote Kloster","Scarlet Monastery",5,30,"Spell_Holy_SealOfSacrifice"},
+        {129,"Die Hügel von Razorfen","Razorfen Downs",5,34,"INV_Misc_Bone_01"},
+        {70,"Uldaman","Uldaman",5,35,"INV_Stone_02"},
+        {2970,"Die versunkene Stadt","The Drowned City",5,35,"Spell_Frost_WaterElemental"},
+        {3039,"Festung Krol'dok","Krol'dok Stronghold",10,40,"INV_Misc_Head_Orc_01"},
+        {349,"Maraudon","Maraudon",5,42,"INV_Misc_Gem_Emerald_01"},
+        {209,"Zul'Farrak","Zul'Farrak",5,42,"INV_Sword_27"},
+        {109,"Versunkener Tempel","Sunken Temple",5,45,"Spell_Shadow_Charm"},
+        {230,"Blackrocktiefen","Blackrock Depths",5,48,"Spell_Fire_MoltenBlood"},
+        {2994,"Gefängnis von Alcaz","Alcaz Prison",5,48,"INV_Misc_Key_06"},
+        {229,"Blackrockspitze","Blackrock Spire",10,53,"INV_Hammer_17"},
+        {429,"Düsterbruch","Dire Maul",5,54,"INV_Misc_Book_11"},
+        {2974,"Blackmaw Hold","Blackmaw Hold",5,55,"Ability_Druid_Cower"},
+        {329,"Stratholme","Stratholme",5,55,"Spell_Holy_Exorcism_02"},
+        {289,"Scholomance","Scholomance",5,57,"Spell_Shadow_DeathCoil"},
+        {3001,"Terrasse des Formers","The Shaper's Terrace",5,60,"Ability_Hunter_Pet_Raptor"},
+    },
+    RAID={
+        {3052,"Barrow Deeps","The Barrow Deeps",10,60,"Spell_Shadow_ShadowwordPain"},
+        {2981,"Hyjalgipfel","Hyjal Summit",20,60,"Spell_Nature_ForceOfNature"},
+        {249,"Onyxias Hort","Onyxia's Lair",40,60,"INV_Misc_Head_Dragon_Black"},
+    },
+}
+
+function M.instance(kind,id,title)
+    for _,entry in ipairs(M.instances[kind] or {}) do
+        if id==entry[1] or title and (title==entry[2] or title==entry[3]) then return entry end
+    end
+end
+
+function M.eventCapacity(kind,id,title,capacity)
+    if kind=="EVENT" then return nil,0 end
+    local entry=M.instance(kind,id,title)
+    if entry then return entry[4],kind=="RAID" and 5 or 2 end
+    if kind=="RAID" then
+        return M.number(capacity,5,40) and capacity or 40,5
+    end
+    return (capacity==10 and 10 or 5),2
+end
+
+function M.assignParticipants(event)
+    table.sort(event.signups,function(a,b)
+        if a.at~=b.at then return a.at<b.at end
+        return a.name<b.name
+    end)
+    local capacity,reserve=M.eventCapacity(event.kind,event.instanceID,event.title,event.capacity)
+    event.capacity=capacity;event.reserveLimit=reserve
+    event.mainCount=0;event.reserveCount=0;event.overflowCount=0
+    event.roleCounts={TANK=0,HEALER=0,DAMAGER=0}
+    local limits=event.kind=="DUNGEON" and capacity==5 and {TANK=1,HEALER=1,DAMAGER=3}
+    local waiting={}
+    for _,signup in ipairs(event.signups) do
+        if not capacity or event.mainCount<capacity and (not limits or event.roleCounts[signup.role]<limits[signup.role]) then
+            signup.status="main";event.mainCount=event.mainCount+1
+            event.roleCounts[signup.role]=event.roleCounts[signup.role]+1
+        else waiting[#waiting+1]=signup end
+    end
+    for _,signup in ipairs(waiting) do
+        if event.reserveCount<reserve then
+            event.reserveCount=event.reserveCount+1;signup.status="reserve"
+        else event.overflowCount=event.overflowCount+1;signup.status="overflow" end
+    end
+end
+
 function M.events(profiles, now)
-    local events = {}
-    for owner, profile in pairs(profiles) do
-        for id, event in pairs(profile.events or {}) do
-            if event.startAt >= now - 86400 then
-                local row = {id=id, owner=owner, title=event.title, note=event.note,
-                    startAt=event.startAt, kind=event.kind or "DUNGEON", signups={}}
-                for name, participant in pairs(profiles) do
-                    local role = participant.signups and participant.signups[id]
-                    if role then row.signups[#row.signups+1] = {name=name, role=role} end
-                end
-                table.sort(row.signups, function(a,b) return a.name < b.name end)
-                events[#events+1] = row
+    local events,participants={},{}
+    for name,profile in pairs(profiles) do
+        for id,role in pairs(profile.signups or {}) do
+            if role=="TANK" or role=="HEALER" or role=="DAMAGER" then
+                participants[id]=participants[id] or {}
+                participants[id][#participants[id]+1]={name=name,role=role,at=(profile.signupTimes or {})[id] or 0}
             end
         end
     end
-    table.sort(events, function(a,b)
-        if a.startAt == b.startAt then return a.id < b.id end
-        return a.startAt < b.startAt
+    for owner,profile in pairs(profiles) do
+        for id,event in pairs(profile.events or {}) do
+            if event.startAt>=now-86400 then
+                local row={id=id,owner=owner,title=event.title,note=event.note,
+                    startAt=event.startAt,kind=event.kind or "DUNGEON",instanceID=event.instanceID,
+                    capacity=event.capacity,signups=participants[id] or {}}
+                M.assignParticipants(row)
+                events[#events+1]=row
+            end
+        end
+    end
+    table.sort(events,function(a,b)
+        if a.startAt==b.startAt then return a.id<b.id end
+        return a.startAt<b.startAt
     end)
     return events
 end

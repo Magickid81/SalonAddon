@@ -14,7 +14,7 @@ Open the movable window with **/salon** or its minimap button. Eight tabs bring 
 - Inspect item icons and native WoW tooltips for products and materials. Unknown bank counts remain marked until a bank visit.
 - Share each character's captured recipe knowledge through invisible guild addon messages. See who knows a recipe, who explicitly lacks it, and whose data is missing or outdated.
 - View equipped items and guild enchantments, with available enchanters, material requirements, and clearly marked slot-based suggestions when game validation is unavailable.
-- Plan dungeons, raids and other events in a Monday-first monthly calendar. Create, edit or cancel your own events, and sign up as tank, healer or damage dealer.
+- Plan dungeons, raids and other events in a Monday-first monthly calendar with date, time and instance pickers, event icons, group limits and reserve slots. Create, edit or cancel your own events, and sign up as tank, healer or damage dealer.
 - Configure read and write access by guild rank. Guild leaders and the two configured project administrators always retain access.
 - View inactive guild characters using the game's roster information, with a configurable threshold initially set to more than 30 days offline.
 - Adjust the window background and disable guild data sharing in settings.
@@ -31,6 +31,6 @@ Calendar times use each computer's local time while sharing the same absolute ti
 
 ## Development status
 
-Local development version 0.5.1 passes 40 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
+Local development version 0.6.0 passes 46 automated model, protocol, permission and simulated UI checks, including a complete crafting order between two simulated characters. The new workshop is awaiting in-game verification. All participants need this version and overlapping online times to exchange their order data. Alternative reagent choices and automatic mailing or crafting are outside the current workflow.
 
 Source and issue reports: [GitHub](https://github.com/Magickid81/SalonAddon).

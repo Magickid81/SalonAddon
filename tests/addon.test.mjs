@@ -328,6 +328,27 @@ check('Material requests require an explicit publication, even for recipes that 
  assert(page.selected==200 and page.quantity:GetText()=='')
  `,{full:true});
 
+check('Material requests can be withdrawn singly or as a whole skill plan, preserving other requests',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T=S.Workshop
+ local own=T.own();own.needs[200]={amount=3,note='Schmiedekunst: Hammer (Skillen)'}
+ own.needs[201]={amount=2,note='Schmiedekunst: Hammer (Skillen)'}
+ own.needs[202]={amount=1,note='Unabhängiges Gesuch'}
+ T.cache().orders['Bert Rose']={orders={},replies={},needs={[200]={amount=7,note='Eigenes Gesuch'}}}
+ S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()
+ assert(page.withdrawNeed:IsShown() and page.withdrawNeedPlan:IsShown())
+ page.withdrawNeedPlan.scripts.OnClick(page.withdrawNeedPlan);S.UI.update()
+ assert(not own.needs[200] and not own.needs[201] and own.needs[202].amount==1)
+ assert(T.materialNeeds('item:200')[1].people['Bert Rose'].amount==7)
+ page.search:SetText('item:202');S.UI.update();assert(page.withdrawNeed:IsShown() and not page.withdrawNeedPlan:IsShown())
+ page.withdrawNeed.scripts.OnClick(page.withdrawNeed);S.UI.update();assert(not own.needs[202])
+ C_TradeSkillUI.GetBaseProfessionInfo=function()return {professionID=164,professionName='Schmiedekunst',skillLevel=299,maxSkillLevel=300} end
+ C_TradeSkillUI.GetRecipeInfo=function(id)return {name='Skillrezept',learned=id==100,canSkillUp=true,relativeDifficulty=1,maxTrivialLevel=300} end
+ assert(ScanForTest());S.character.lastBank=NOW
+ assert(T.setNeed(200,2,'Manueller Bedarf'));assert(T.skillPlan(100,5));assert(own.needs[200].amount==6)
+ local key,n=T.needSkillPlan(200);assert(n==1);assert(T.withdrawSkillPlanNeeds(key))
+ assert(own.needs[200].amount==2 and own.needs[200].note=='Manueller Bedarf')
+ `,{full:true});
+
 check('Grey, trivial-at-current-rank and old unverified skill recipes cannot create skill plans',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local T=S.Workshop
  C_TradeSkillUI.GetBaseProfessionInfo=function()return {professionID=164,professionName='Schmiedekunst',skillLevel=299,maxSkillLevel=300} end
@@ -434,6 +455,103 @@ check('Dungeon and raid events share the calendar, edits retain signups',`
  S.UI.openEventEditor(nil,S.Model.events(G.profiles(),NOW)[1]);assert(S.UI.deleteEventButton:IsShown())
  S.UI.openEventEditor({year=2027,month=1,day=15});assert(not S.UI.deleteEventButton:IsShown())
  assert(G.removeEvent(id));assert(not G.signup(id,'TANK'))`,{full:true});
+check('Date and time selectors create an instance-specific event with calendar icons',`
+ NOW=os.time({year=2027,month=1,day=15,hour=12,min=0,sec=0})
+ function time(t) if t then return os.time(t) end;return NOW end
+ function date(format,t) return os.date(format,t or NOW) end
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.UI.toggle();S.UI.select(6)
+ local U,G=S.UI,S.Guild
+ U.openEventEditor({year=2027,month=1,day=16});local f=U.editor
+ assert(f.dateButton.label:GetText():find('16.01.2027',1,true))
+ f.instanceButton.scripts.OnClick(f.instanceButton)
+ assert(f.instancePicker:IsShown() and f.instancePicker.rows[1].instance)
+ local instance=f.instancePicker.rows[1].instance
+ f.instancePicker.rows[1].scripts.OnClick(f.instancePicker.rows[1])
+ assert(f.instance.id==instance.id and not f.titleInput:IsShown())
+ f.dateButton.scripts.OnClick(f.dateButton)
+ for _,b in ipairs(f.datePicker.cells) do if b.day==17 then assert(b:IsEnabled());b.scripts.OnClick(b) end end
+ f.timeButton.scripts.OnClick(f.timeButton)
+ f.timePicker.hours[22].scripts.OnClick(f.timePicker.hours[22]);f.timePicker.minutes[8].scripts.OnClick(f.timePicker.minutes[8])
+ assert(f.hour==21 and f.minute==35)
+ f.save.scripts.OnClick(f.save);assert(not f:IsShown())
+ local id,event=next(G.own().events)
+ assert(event.instanceID==instance.id and event.capacity==instance.capacity and event.title==instance.name)
+ assert(date('%d.%m.%Y %H:%M',event.startAt)=='17.01.2027 21:35')
+ local page=U.pages[6];page.day=17;U.dirty=true;U.update()
+ local found=false
+ for _,b in ipairs(page.cells) do if b.day==17 then assert(b.icons[1]:IsShown() and b.icons[1].event.id==id);found=true end end
+ assert(found and S.Client.calendarIcon({kind='EVENT'}):find('RoseMinimap',1,true))
+ `,{full:true});
+
+check('Dungeon role slots, reserve limits, raid limits and deterministic promotion',`
+ local M=S.Model
+ local e={kind='DUNGEON',instanceID=36,signups={}}
+ for i=1,5 do e.signups[#e.signups+1]={name='DD'..i,role='DAMAGER',at=i} end
+ e.signups[#e.signups+1]={name='Tank',role='TANK',at=6}
+ e.signups[#e.signups+1]={name='Heiler',role='HEALER',at=7}
+ e.signups[#e.signups+1]={name='Extra',role='TANK',at=8}
+ M.assignParticipants(e);assert(e.capacity==5 and e.mainCount==5 and e.reserveCount==2 and e.overflowCount==1)
+ assert(e.roleCounts.TANK==1 and e.roleCounts.HEALER==1 and e.roleCounts.DAMAGER==3)
+ assert(e.signups[4].status=='reserve' and e.signups[5].status=='reserve' and e.signups[8].status=='overflow')
+ table.remove(e.signups,1);M.assignParticipants(e);assert(e.signups[3].name=='DD4' and e.signups[3].status=='main')
+ local raid={kind='RAID',instanceID=3052,signups={}}
+ for i=1,16 do raid.signups[i]={name='R'..i,role='DAMAGER',at=i} end
+ M.assignParticipants(raid);assert(raid.capacity==10 and raid.mainCount==10 and raid.reserveCount==5 and raid.overflowCount==1)
+ assert(M.eventCapacity('DUNGEON',3039)==10)
+ assert(M.eventCapacity('RAID',249)==40)
+ `);
+
+check('Compact calendar snapshots preserve instances and signup order; full groups reject new signups',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,W=S.Guild,S.Wire
+ assert(G.createEvent('Die Todesminen',NOW+3600,'','DUNGEON',36,5))
+ local id=next(G.own().events)
+ for i=1,5 do
+   local name='DD '..i;G.roster[name]={rankIndex=4,online=true}
+   S.db.guilds[G.key].calendars[name]={sentAt=NOW,revision=1,events={},signups={[id]='DAMAGER'},signupTimes={[id]=NOW-20+i}}
+ end
+ assert(not G.signup(id,'DAMAGER'))
+ assert(G.signup(id,'TANK'));assert(G.own().signupTimes[id]==NOW)
+ local data=W.encodeCalendar(G.own(),G.key,S.me,NOW)
+ local snapshot=W.decodeCalendar(data,G.key,S.me,NOW)
+ assert(snapshot.events[id].instanceID==36 and snapshot.events[id].capacity==5 and snapshot.signupTimes[id]==NOW)
+ assert(W.decode(W.encode(G.own(),G.key,S.me,NOW),G.key,S.me,NOW).events[id])
+ assert(not W.decodeCalendar(data,G.key,'Bert Rose',NOW))
+ assert(G.signup(id,nil))
+ assert(not G.own().signups[id])
+ `,{full:true});
+
+check('Calendar snapshots arrive independently of professions and older revisions cannot restore deleted events',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,W=S.Guild,S.Wire
+ local id='Bert Rose:123:1'
+ local p={events={[id]={title='Onyxias Hort',kind='RAID',startAt=NOW+3600,instanceID=249,capacity=40}},signups={},signupTimes={},calendarRevision=2}
+ local data=W.encodeCalendar(p,G.key,'Bert Rose',NOW)
+ for _,chunk in ipairs(W.chunks(data,'cal1')) do G.message(G.calendarPrefix,chunk,'GUILD','Bert Rose') end
+ assert(G.profiles()['Bert Rose'].events[id].instanceID==249)
+ p.events={};p.calendarRevision=3
+ for _,chunk in ipairs(W.chunks(W.encodeCalendar(p,G.key,'Bert Rose',NOW),'cal2')) do G.message(G.calendarPrefix,chunk,'GUILD','Bert Rose') end
+ assert(not G.profiles()['Bert Rose'].events[id])
+ for _,chunk in ipairs(W.chunks(data,'cal3')) do G.message(G.calendarPrefix,chunk,'GUILD','Bert Rose') end
+ assert(not G.profiles()['Bert Rose'].events[id])
+ `,{full:true});
+
+check('Raid and event login reminders are shown once per stage even for guildmates without signups',`
+ NOW=os.time({year=2027,month=1,day=15,hour=12,min=0,sec=0})
+ function time(t) if t then return os.time(t) end;return NOW end
+ function date(format,t) return os.date(format,t or NOW) end
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
+ local events={['Bert Rose:1:1']={title='Onyxia',kind='RAID',startAt=NOW+86400},
+    ['Bert Rose:1:2']={title='Gildenabend',kind='EVENT',startAt=NOW+3600},
+    ['Bert Rose:1:3']={title='Dungeon',kind='DUNGEON',startAt=NOW+3600}}
+ S.db.guilds[G.key].calendars['Bert Rose']={events=events,signups={},signupTimes={},sentAt=NOW,revision=1}
+ CLOCK=CLOCK+3;S.checkLoginReminders()
+ local records=S.character.guildData[G.key].reminders
+ assert(records['Bert Rose:1:1'].before and records['Bert Rose:1:2'].today and not records['Bert Rose:1:3'])
+ assert(S.UI.calendarWarningFrame:IsShown() and #S.UI.calendarWarnings==1)
+ S.checkLoginReminders();assert(#S.UI.calendarWarnings==1)
+ NOW=NOW+86400-3600;S.loginReminderDeadline=CLOCK+120;S.checkLoginReminders()
+ assert(records['Bert Rose:1:1'].before and records['Bert Rose:1:1'].today and #S.UI.calendarWarnings==2)
+ `,{full:true});
+
 check('Sender validation rejects nonguild and visible chat channels',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
  local p={professions={},events={},signups={}}

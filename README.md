@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.5.1 ist eine lokale Testversion mit ausdrücklich veröffentlichtem Materialbedarf und geprüften Skill-Rezepten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.0 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -38,8 +38,8 @@ Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es w
 
 - **Herstellen lassen:** Produktname oder Gegenstandslink suchen, Hersteller auswählen, gewünschte Stückzahl eingeben. Die Materialliste errechnet sich aus der vom Hersteller erfassten Rezeptur und der minimalen Ausgabemenge pro Herstellung. Bei variabler Ausgabe wird die mögliche Spannweite angezeigt. Wenn Materialdaten oder Ausgabe unbekannt sind, ist eine Bestellung gesperrt.
 - **Rezepte anbieten:** Ausschließlich ungebundene Rezeptgegenstände aus den erfassten Taschen und der persönlichen Bank. Gegenstand auswählen, mögliche Empfänger prüfen und eine Menge in der Gilde anbieten. Unter „Angebote der Gilde“ sind veröffentlichte Gegenstände, Mengen und Anbieter sichtbar; eigene Angebote lassen sich zurückziehen. Bei mehrdeutiger Zuordnung wird kein Lernstatus behauptet.
-- **Wer braucht Material?:** Gegenstandsname, Item-ID oder Gegenstandslink suchen. Es erscheinen ausschließlich ausdrücklich gemeldete Gesuche mit Menge. Bekannte Rezepte erzeugen keinen Materialbedarf. Mit Menge 0 lässt sich ein eigenes Gesuch löschen.
-- **Meinen Beruf skillen:** eigenes, beim Berufsscan auf Fertigkeitspunkte geprüftes Skill-Rezept und Anzahl der geplanten Herstellungen auswählen. Die tatsächlichen Fehlmengen lassen sich als Gesuche übernehmen. Ein Material in der Liste anklicken, um direkt den Gildenbedarf dafür zu öffnen. Bei unklarer Bankmenge zuerst Bank öffnen oder ein manuelles Gesuch erstellen. Gesuche nach Erhalt überprüfen oder entfernen.
+- **Wer braucht Material?:** Gegenstandsname, Item-ID oder Gegenstandslink suchen. Es erscheinen ausschließlich ausdrücklich gemeldete Gesuche mit Menge. Bekannte Rezepte erzeugen keinen Materialbedarf. Eigenes Gesuch auswählen und „Eigenes Gesuch zurückziehen“ drücken. Bei zugehörigem Skillplan können dessen Gesuche auch gemeinsam zurückgezogen werden; andere Quellen für dasselbe Material bleiben beim Zurückziehen eines Skillplans erhalten.
+- **Meinen Beruf skillen:** eigenes, beim Berufsscan auf Fertigkeitspunkte geprüftes Skill-Rezept und Anzahl der geplanten Herstellungen auswählen. Die tatsächlichen Fehlmengen lassen sich als Gesuche übernehmen. Ein Material in der Liste anklicken, um direkt den Gildenbedarf dafür zu öffnen. Bei unklarer Bankmenge zuerst Bank öffnen oder ein manuelles Gesuch erstellen. Gesuche nach Erhalt überprüfen oder über „Skillplan zurückziehen“ entfernen.
 - **Aufträge:** Auftraggeber bestellt, der Hersteller nimmt an. Auftraggeber verschickt Material und bestätigt den Versand. Hersteller bestätigt Erhalt, Herstellung und Rücksendung. Auftraggeber bestätigt abschließend den Erhalt. Die tatsächliche WoW-Post bzw. der Handel wird vom Spieler durchgeführt. Das Addon zeigt Empfänger, benötigte Mengen und Auftragsstatus und löst keine automatischen Post- oder Herstellungsvorgänge aus.
 - **Allein testen:** Eigener Hersteller mit erfassten Materialien auswählen und „Lokalen Testauftrag anlegen“ drücken. Im Auftragsreiter alle Schritte beider Rollen durchspielen. Dieser Test bleibt lokal. In Gildenrezepte steht der eigene Charakter immer oberhalb der gefilterten Mitgliederliste. Der Filter „Mit Rezeptdaten“ ist vorausgewählt und „Alle Mitglieder“ zeigt auch Charaktere ohne erfasste Rezepte.
 
@@ -53,7 +53,11 @@ Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein klein
 
 ## Kalender und Berechtigungen
 
-Ein Termin liegt maximal 90 Tage in der Zukunft. Pro Charakter sind zwölf Termine vorgesehen. Termine bleiben bis 24 Stunden nach Beginn sichtbar. Eingabe und Anzeige verwenden die **lokale Zeit des jeweiligen PCs**; übertragen wird derselbe absolute Zeitpunkt. Anmeldungen sind unverbindlich und können eine gewünschte Gruppengröße überschreiten. Es werden keine Gruppen automatisch gebildet. Eigene Termine und eigene Anmeldungen werden jeweils vom betreffenden Charakter verwaltet.
+Ein Termin liegt maximal 90 Tage in der Zukunft. Pro Charakter sind zwölf Termine vorgesehen. Termine bleiben bis 24 Stunden nach Beginn sichtbar. Der Editor bietet einen Datumskalender, eine Uhrzeitauswahl (Stunden, Fünfminutenschritte und einzelne Minuten) und verfügbare Forever-Dungeons und -Raids. Eigene Events sind Freitexttermine. Kalenderzellen zeigen bis zu drei Terminsymbole einschließlich der Gildenrose für Events. Eingabe und Anzeige verwenden die **lokale Zeit des jeweiligen PCs**; übertragen wird derselbe absolute Zeitpunkt.
+
+Für Dungeons gelten die Instanzgröße plus zwei Reserveplätze, für Raids die Instanzgröße plus fünf Reserveplätze. Fünfer-Dungeons haben einen Tank-, einen Heiler- und drei Schadensplätze. Bei freien regulären Plätzen rückt passende Reserve nach. Anmeldungen werden nach erfasstem Anmeldezeitpunkt sortiert. Bei gleichzeitig eintreffenden Anmeldungen entscheidet der zusammengeführte Stand; überzählige Anmeldungen erhalten keine Zusage. Bestehende Anmeldungen bleiben beim Bearbeiten eines Termins gespeichert. Die neuen Kalenderdaten nutzen einen zusätzlichen kompakten, unsichtbaren Austausch, während ältere Addons weiterhin den bisherigen Kalenderstand empfangen können.
+
+Alle Gildenmitglieder mit Kalender-Leserecht sehen beim Login einen Bildschirmhinweis auf Raid- und Eventtermine, einmal am Vortag und einmal am Veranstaltungstag. Hinweise werden pro Charakter und Termin gespeichert.
 
 Die Gildenleitung und die beiden fest eingetragenen Projektadministratoren **Magickid Eisenbart** und **Magickid Waldhain** haben unabhängig vom Rang Zugriff auf alle Addonbereiche und die Rechtevergabe. Beide vom Nutzer genannten Charaktere gehören zu Normal PVE. Forever-Vor- und Nachnamen werden als vollständiger Charaktername behandelt; der Nachname ist kein Realm. Es wird keine Admin-Ausnahme für bloß „Magickid“ oder den ersten Installierenden erzeugt.
 
@@ -85,13 +89,18 @@ npm test
 npm run build
 ```
 
-40 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+46 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 
 Die Spielabnahme der neuen Handwerksbörse umfasst echte Forever-Berufs-/Reagenzdaten, Bankaktualisierung, Itemtooltips, Lesbarkeit, vollständige Aufträge mit mehreren realen Clients und die CurseForge-Installation und Aktualisierung. Der Nutzer meldete nach der ersten Alpha unter anderem abgeschnittene Beschriftungen und fehlende Itemicons; diese Version enthält die entsprechenden Änderungen für seinen nächsten Test.
 
 ## Referenzen
+
+- [Forever-Instanzübersicht mit Gruppengrößen (Client-Build 71619)](https://wowforevertalents.com/dungeons/)
+- [WoW Forever dungeons and raids, aktuell zugängliche Instanzen](https://azerothguide.com/raids/)
+- [Lokalisierte Instanznamen über GetRealZoneText](https://wowaddons.gg/forever-api/ZoneScript)
+- [Native Dungeon-Icons](https://warcraft.wiki.gg/wiki/API_C_LFGInfo.GetDungeonInfo)
 
 - [Forever-Berufsschnittstelle](https://warcraft.wiki.gg/wiki/API_C_TradeSkillUI.GetBaseProfessionInfo)
 - [Rezeptdaten und Materialien](https://warcraft.wiki.gg/wiki/API_C_TradeSkillUI.GetRecipeSchematic)

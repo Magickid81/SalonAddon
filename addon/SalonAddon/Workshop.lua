@@ -254,25 +254,112 @@ function T.skillRecipes(query)
     return rows
 end
 
+-- A material may be requested manually and by several skill plans. Keep
+-- their local contributions separate while publishing the largest requested
+-- quantity (the existing wire format carries a single amount per material).
+local function needSources(need)
+    local sources={}
+    if not need then return sources end
+    if type(need.sources)=="table" then
+        for key,source in pairs(need.sources) do sources[key]=source end
+    else
+        local note=need.note or ""
+        local key=note:match("%(Skillen%)$") and "plan:"..note or "manual"
+        sources[key]={amount=need.amount,note=note}
+    end
+    return sources
+end
+
+local function aggregateNeed(sources)
+    local selected,selectedKey
+    for key,source in pairs(sources) do
+        if not selected or source.amount>selected.amount
+            or source.amount==selected.amount and (key=="manual" or selectedKey~="manual" and key<selectedKey) then
+            selected,selectedKey=source,key
+        end
+    end
+    if not selected then return nil end
+    return {amount=selected.amount,note=selected.note,sources=sources,sourceKey=selectedKey}
+end
+
+local function skillPlanNote(recipe)
+    return M.clean(recipe.professionName..": "..recipe.name.." (Skillen)",120)
+end
+
+function T.skillPlanKey(recipe)
+    return "plan:"..skillPlanNote(recipe)
+end
+
+function T.skillPlanNeedCount(key)
+    local own=T.own();local n=0
+    if type(key)~="string" or key:sub(1,5)~="plan:" or not own then return 0 end
+    for _,need in pairs(own.needs) do if needSources(need)[key] then n=n+1 end end
+    return n
+end
+
+function T.needSkillPlan(itemID)
+    local own=T.own()
+    local need=own and own.needs[itemID]
+    if not need then return nil,0 end
+    local aggregate=aggregateNeed(needSources(need))
+    local key=aggregate and aggregate.sourceKey
+    if key and key:sub(1,5)=="plan:" then return key,T.skillPlanNeedCount(key) end
+    return nil,0
+end
+
+function T.withdrawMaterialNeed(itemID)
+    local own=T.own()
+    if not own or not own.needs[itemID] then return false,"Kein eigenes Materialgesuch vorhanden." end
+    own.needs[itemID]=nil;T.changed()
+    return true,"Eigenes Materialgesuch zurückgezogen."
+end
+
+function T.withdrawSkillPlanNeeds(key)
+    local own=T.own()
+    if not own or T.skillPlanNeedCount(key)==0 then return false,"Keine offenen Gesuche dieses Skillplans." end
+    local removed=0
+    for itemID,need in pairs(own.needs) do
+        local sources=needSources(need)
+        if sources[key] then
+            sources[key]=nil;own.needs[itemID]=aggregateNeed(sources);removed=removed+1
+        end
+    end
+    T.changed()
+    return true,removed.." Materialgesuche dieses Skillplans zurückgezogen."
+end
+
 function T.skillPlan(id,crafts)
     if not T.enabled() or not number(crafts,1,10000) then return false,"Gildenaustausch, Schreibrecht und gültige Herstellungsanzahl werden benötigt." end
     local r=T.localCatalog()[id]
     if not r or not r.skillUp or not r.reagents or time()-r.scannedAt>M.STALE then return false,"Dieses Rezept ist aktuell nicht als Skill-Rezept erfasst." end
     local own=T.own();local rows,missing,unknown=M.materials(r.reagents,crafts,C.count)
     if unknown>0 then return false,"Für den fehlenden Bestand bitte zuerst deine persönliche Bank öffnen. Alternativ ein konkretes Materialgesuch anlegen." end
-    if missing==0 then return true,"Du hast bereits alle Materialien für diesen Skillplan." end
-    local additions=0
-    for _,row in ipairs(rows) do if row.short>0 and not own.needs[row.itemID] then additions=additions+1 end end
-    if count(own.needs)+additions>50 then return false,"Zu viele Materialgesuche. Entferne zuerst nicht mehr benötigte Einträge." end
+    local note=skillPlanNote(r);local key=T.skillPlanKey(r);local updates={}
+    for itemID,need in pairs(own.needs) do
+        local sources=needSources(need)
+        if sources[key] then sources[key]=nil;updates[itemID]=aggregateNeed(sources) or false end
+    end
     for _,row in ipairs(rows) do
         if row.short>0 then
-            local previous=own.needs[row.itemID]
-            if not previous or previous.amount<row.short then
-                own.needs[row.itemID]={amount=row.short,note=M.clean(r.professionName..": "..r.name.." (Skillen)",120)}
-            end
+            local prior=updates[row.itemID]
+            if prior==nil then prior=own.needs[row.itemID] end
+            local sources=needSources(prior)
+            sources[key]={amount=row.short,note=note}
+            updates[row.itemID]=aggregateNeed(sources)
         end
     end
-    T.changed();return true,"Fehlende Materialien wurden als Gesuche übernommen. Prüfe deinen Bedarf nach Erhalt erneut."
+    local total=count(own.needs)
+    for itemID,need in pairs(updates) do
+        if need and not own.needs[itemID] then total=total+1
+        elseif not need and own.needs[itemID] then total=total-1 end
+    end
+    if total>50 then return false,"Zu viele Materialgesuche. Entferne zuerst nicht mehr benötigte Einträge." end
+    if next(updates) then
+        for itemID,need in pairs(updates) do own.needs[itemID]=need or nil end
+        T.changed()
+    end
+    if missing==0 then return true,"Du hast bereits alle Materialien für diesen Skillplan." end
+    return true,"Fehlende Materialien wurden als Gesuche übernommen. Prüfe deinen Bedarf nach Erhalt erneut."
 end
 
 local function offerMatches(item,query)
@@ -432,12 +519,19 @@ function T.materialNeeds(query)
 end
 
 function T.setNeed(itemID,amount,note)
-    if not T.enabled() then return false,"Gildenaustausch und Schreibrecht werden benötigt." end
     if not number(itemID,1,10000000) or not number(amount,0,100000) then return false,"Gültigen Gegenstand und Menge angeben." end
+    if amount==0 then return T.withdrawMaterialNeed(itemID) end
+    if not T.enabled() then return false,"Gildenaustausch und Schreibrecht werden benötigt." end
     local own=T.own()
-    if amount>0 and not own.needs[itemID] and count(own.needs)>=50 then return false,"Maximal 50 Materialgesuche." end
-    own.needs[itemID]=amount>0 and {amount=amount,note=M.clean(note,120)} or nil
-    T.changed();return true,amount>0 and "Materialgesuch in der Gilde gespeichert." or "Materialgesuch entfernt."
+    if not own.needs[itemID] and count(own.needs)>=50 then return false,"Maximal 50 Materialgesuche." end
+    local cleanNote=M.clean(note,120)
+    local sources=needSources(own.needs[itemID])
+    local previous=aggregateNeed(sources)
+    if previous and previous.sourceKey:sub(1,5)=="plan:" and previous.note==cleanNote then
+        sources[previous.sourceKey]={amount=amount,note=cleanNote}
+    else sources={manual={amount=amount,note=cleanNote}} end
+    own.needs[itemID]=aggregateNeed(sources)
+    T.changed();return true,"Materialgesuch in der Gilde gespeichert."
 end
 
 function T.quote(r,amount)

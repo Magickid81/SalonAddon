@@ -323,6 +323,62 @@ function C.query(text)
     return text
 end
 
+local instanceCatalog
+function C.instanceCatalog(kind)
+    if not instanceCatalog then
+        instanceCatalog={DUNGEON={},RAID={}}
+        local nativeIcons={}
+        local api=C_LFGInfo
+        if api and type(api.GetLevelUpInstances)=="function" and type(GetLFGDungeonInfo)=="function" then
+            local seen={}
+            for category,entries in pairs(M.instances) do
+                local levels={}
+                for _,entry in ipairs(entries) do levels[entry[5]]=true end
+                for level in pairs(levels) do
+                    local ids=C.call(api.GetLevelUpInstances,level,category=="RAID")
+                    if type(ids)=="table" then
+                        for _,id in ipairs(ids) do
+                            if not seen[id] then
+                                seen[id]=true
+                                local fields={C.call(GetLFGDungeonInfo,id)}
+                                local mapID=fields[22]
+                                local info=C.call(api.GetDungeonInfo,id)
+                                if M.instance(category,mapID) and info and M.number(info.iconID,1,100000000) then nativeIcons[mapID]=info.iconID end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for category,entries in pairs(M.instances) do
+            for _,entry in ipairs(entries) do
+                local localized=C.call(GetRealZoneText,entry[1])
+                local name=type(localized)=="string" and localized~="" and localized or entry[2]
+                local icon=nativeIcons[entry[1]] or "Interface\\Icons\\"..entry[6]
+                instanceCatalog[category][#instanceCatalog[category]+1]={id=entry[1],name=name,
+                    de=entry[2],en=entry[3],capacity=entry[4],level=entry[5],icon=icon}
+            end
+            table.sort(instanceCatalog[category],function(a,b) if a.level==b.level then return a.name<b.name end;return a.level<b.level end)
+        end
+    end
+    return instanceCatalog[kind] or {}
+end
+
+function C.calendarInstance(kind,id,title)
+    for _,entry in ipairs(C.instanceCatalog(kind)) do
+        if entry.id==id or title and (title==entry.name or title==entry.de or title==entry.en) then return entry end
+    end
+end
+
+function C.calendarIcon(event)
+    if event.kind=="EVENT" then return "Interface\\AddOns\\SalonAddon\\Media\\RoseMinimap.blp" end
+    local instance=instanceCatalog and C.calendarInstance(event.kind,event.instanceID,event.title)
+    if instance then return instance.icon end
+    local fallback=M.instance(event.kind,event.instanceID,event.title)
+    if fallback then return "Interface\\Icons\\"..fallback[6] end
+    return event.kind=="RAID" and "Interface\\Icons\\INV_Misc_Head_Dragon_Black" or "Interface\\Icons\\INV_Sword_04"
+end
+
 function C.parseDate(text, now)
     local day,month,year,hour,minute=text:match("^(%d%d)%.(%d%d)%.(%d%d%d%d) (%d%d):(%d%d)$")
     if not day then return nil end
