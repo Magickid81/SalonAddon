@@ -52,6 +52,8 @@ frame:SetScript("OnEvent",function(_,event,...)
         C.refreshProfessions(S.character);S.scanAt=GetTime()+1;G.schedule(5);S.refresh()
     elseif event=="BANKFRAME_OPENED" then
         S.character.lastBank=time();S.refresh()
+    elseif event=="UNIT_INVENTORY_CHANGED" then
+        if ...=="player" then S.refresh() end
     elseif event=="BAG_UPDATE_DELAYED" or event=="PLAYER_EQUIPMENT_CHANGED" or event=="GET_ITEM_INFO_RECEIVED" then S.refresh() end
 end)
 frame:SetScript("OnUpdate",function(_,elapsed)
@@ -63,6 +65,6 @@ frame:SetScript("OnUpdate",function(_,elapsed)
 end)
 for _,event in ipairs({"PLAYER_LOGIN","PLAYER_GUILD_UPDATE","GUILD_ROSTER_UPDATE","CHAT_MSG_ADDON",
     "TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_DATA_SOURCE_CHANGED","SKILL_LINES_CHANGED",
-    "BANKFRAME_OPENED","BAG_UPDATE_DELAYED","PLAYER_EQUIPMENT_CHANGED","GET_ITEM_INFO_RECEIVED"}) do
+    "BANKFRAME_OPENED","BAG_UPDATE_DELAYED","PLAYER_EQUIPMENT_CHANGED","UNIT_INVENTORY_CHANGED","GET_ITEM_INFO_RECEIVED"}) do
     frame:RegisterEvent(event)
 end

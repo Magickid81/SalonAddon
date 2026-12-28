@@ -4,8 +4,9 @@ local U={pages={},tab=1,dirty=true}
 S.UI=U
 local gold={.88,.70,.34};local muted={.65,.71,.80};local white={.93,.94,.97}
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
-local roseIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseIcon"
-local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Dungeons","Kalender","Admin","Einstellungen"}
+local roseIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseHeader.blp"
+local minimapIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseMinimap.blp"
+local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Dungeons","Kalender","Admin","Einstellungen","Verzauberungen"}
 local roleNames={TANK="Tank",HEALER="Heiler",DAMAGER="Schaden"}
 local function paint(frame,r,g,b,a)
     frame:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
@@ -48,7 +49,7 @@ local function tooltip(widget,link)
 end
 local function image(parent,x,y,w,h,texture)
     local t=parent:CreateTexture(nil,"ARTWORK")
-    t:SetPoint("TOPLEFT",x,-y);t:SetSize(w,h);t:SetTexture(texture or logo)
+    t:SetPoint("TOPLEFT",x,-y);t:SetSize(w,h);t:SetTexture(texture or logo,"CLAMP","CLAMP","TRILINEAR")
     return t
 end
 local function dropdown(parent,x,y,w,onSelect)
@@ -118,6 +119,9 @@ local function home(page)
         b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",14,-15);b.label:SetSize(307,24);b.label:SetJustifyH("LEFT")
         text(b,14,44,307,42,card[2],muted,13)
     end
+    local enchant=button(page,42,290,210,82,"Verzauberungen",function() U.select(9) end)
+    enchant.label:ClearAllPoints();enchant.label:SetPoint("TOPLEFT",12,-12);enchant.label:SetSize(186,24);enchant.label:SetJustifyH("LEFT")
+    text(enchant,12,39,186,38,"Eigene Ausrüstung und Gildenverzauberer",muted,12)
     page.summary=text(page,42,444,946,90,"",muted,13)
 end
 
@@ -255,13 +259,15 @@ function U.create()
     U.guildLabel=text(f,108,52,800,24,"",muted,12)
     button(f,1007,16,30,30,"X",function() f:Hide() end)
     U.tabs={}
-    local widths={78,170,126,150,119,108,90,154};local x=20
-    for i,label in ipairs(labels) do
+    local widths={68,153,105,135,105,95,72,125,155};local x=20
+    for _,i in ipairs({1,2,3,4,9,5,6,7,8}) do
+        local label=labels[i]
         U.tabs[i]=button(f,x,94,widths[i]-6,36,label,function() U.select(i) end);x=x+widths[i]
         local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",20,-148);page:SetSize(1020,540);page:Hide();U.pages[i]=page
     end
     home(U.pages[1]);U.workshopPage(U.pages[2]);U.ordersPage(U.pages[3])
     recipePage(U.pages[4]);dungeonPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
+    U.enchantmentPage(U.pages[9])
     U.statusLabel=text(f,24,701,1010,23,"",muted,12)
     f:SetScript("OnShow",function() U.dirty=true end)
     f:SetScript("OnHide",function()
@@ -270,6 +276,7 @@ function U.create()
             if page.profession then page.profession.menu:Hide();page.search:ClearFocus() end
             if page.memberFilter then page.memberFilter.menu:Hide() end
             if page.workshop then page.search:ClearFocus();page.quantity:ClearFocus();page.note:ClearFocus() end
+            if page.enchantments then page.search:ClearFocus() end
         end
         for _,field in ipairs({U.pages[5].titleInput,U.pages[5].dateInput,U.pages[5].noteInput}) do field:ClearFocus() end
     end)
@@ -280,9 +287,9 @@ end
 function U.minimap()
     if not Minimap or U.mapButton then return end
     local b=CreateFrame("Button","SalonAddonMinimapButton",Minimap,"BackdropTemplate")
-    U.mapButton=b;b:SetSize(40,40);b:SetPoint("TOPLEFT",Minimap,"TOPLEFT",-12,-2)
+    U.mapButton=b;b:SetSize(28,28);b:SetPoint("TOPLEFT",Minimap,"TOPLEFT",-12,-2)
     b:SetFrameStrata("MEDIUM");paint(b,.03,.05,.10)
-    image(b,3,3,34,34,roseIcon)
+    image(b,2,2,24,24,minimapIcon)
     b:SetScript("OnClick",function() U.toggle() end)
     b:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("Salon Addon")
@@ -429,6 +436,7 @@ function U.update()
     elseif U.tab==7 then U.updateAdmin(page)
     elseif U.tab==8 then
         page.share.label:SetText("Unsichtbarer Gildendatenaustausch: "..(S.db.settings.share and "AN" or "AUS"))
+    elseif U.tab==9 then U.updateEnchantments(page)
     end
 end
 

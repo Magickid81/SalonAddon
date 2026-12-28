@@ -67,7 +67,7 @@ function T.localCatalog()
     local result={}
     for professionID,p in pairs(S.character.professions or {}) do
         for id,r in pairs(p.recipes) do
-            if r.learned and (r.reagents or r.output) then
+            if r.learned and (r.reagents or r.output or professionID==333) then
                 local min,max=r.quantityMin,r.quantityMax
                 if not number(min,1,10000) or not number(max,min,10000) then min,max=0,0 end
                 result[id]={id=id,professionID=professionID,professionName=p.name,name=r.name,output=r.output,

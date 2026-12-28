@@ -1,10 +1,10 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.2.1 ist eine lokale Testversion der Handwerksbörse. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.3.0 ist eine lokale Testversion mit Verzauberungsübersicht. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
-Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/salon`. Es hat acht Registerkarten. Sämtliche Statusmeldungen erscheinen im Fenster; es werden keine sichtbaren Chatnachrichten geschrieben. Escape schließt das Fenster.
+Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/salon`. Es hat neun Registerkarten. Sämtliche Statusmeldungen erscheinen im Fenster; es werden keine sichtbaren Chatnachrichten geschrieben. Escape schließt das Fenster.
 
 | Registerkarte | Funktionen |
 | --- | --- |
@@ -12,6 +12,7 @@ Das verschiebbare Fenster öffnet sich über den Knopf an der Minimap oder `/sal
 | Berufe & Material | Hersteller suchen, Rezepte anbieten, Materialgesuche einsehen und melden, Skillplan mit persönlichem Materialbestand, Itemicons und Tooltips |
 | Aufträge | Bestellungen annehmen oder ablehnen, Materialversand, Herstellung, Rücksendung und Erhalt bestätigen |
 | Gildenrezepte | Wer kennt ein Rezept, wem fehlt es, wer hat keine oder alte Daten? Auch zuletzt empfangene Offline-Stände |
+| Verzauberungen | Getragene Ausrüstung mit Itemtooltips, passende Verzauberungen, Verzauberer und Materialien aus erfassten Gildenberufen |
 | Dungeons | Termine der Kategorie Dungeon und Rollen-Anmeldungen |
 | Kalender | Monatsansicht ab Montag, Kategorien Dungeon/Raid/Event, eigene Termine anlegen/bearbeiten/löschen, Rollen-Anmeldung und Abmeldung |
 | Admin | Inaktive Charaktere nach WoW-Gildenliste, Standardfilter länger als 30 Tage, Sortierung nach Offlinezeit; rangbasierte Lese-/Schreibrechte |
@@ -40,6 +41,10 @@ Ein Rezeptgegenstand und der Herstellungszauber haben unterschiedliche IDs. Es w
 - **Allein testen:** Eigener Hersteller mit erfassten Materialien auswählen und „Lokalen Testauftrag anlegen“ drücken. Im Auftragsreiter alle Schritte beider Rollen durchspielen. Dieser Test bleibt lokal. In Gildenrezepte steht der eigene Charakter immer oberhalb der gefilterten Mitgliederliste. Der Filter „Mit Rezeptdaten“ ist vorausgewählt und „Alle Mitglieder“ zeigt auch Charaktere ohne erfasste Rezepte.
 
 Neue Bestellungen und ausgewählte Statuswechsel werden im Spiel über ein kleines Addonfenster angekündigt; der Reiter Aufträge und der Minimap-Knopf zeigen offene neue Aufträge. Die Übertragung erfolgt über zwei getrennte, unsichtbare Addon-Kanäle für Herstellungsdaten und Aufträge. Alte Versionen können weiterhin Gildenrezepte und Kalender austauschen; die Handwerksbörse setzt bei Auftraggeber und Hersteller mindestens 0.2.0 voraus. Offline-Aufträge werden gespeichert und bei gegenseitiger Onlinezeit übertragen. Ohne zeitweise gemeinsame Onlinezeit gibt es keine garantierte Zustellung. Ein Auftrag erscheint erst mit Annahme als bestätigt.
+
+## Verzauberungen
+
+Öffne den Reiter **Verzauberungen**, wähle einen getragenen Gegenstand und anschließend ein Rezept. Rechts stehen die verfügbaren Verzauberer, ihr Online-/Datenstatus und die benötigten Materialien. Der WoW-Tooltip zeigt die aktuelle Verzauberung. Das Spiel kann nicht alle fremden Rezepte lokal prüfen. In solchen Fällen sind Treffer anhand des Ausrüstungsplatzes ausdrücklich als Platzvorschläge markiert; die Eignung wird beim Verzaubern im Handelsfenster geprüft. Hierfür müssen Mitglieder ihre Verzauberkunst bereits erfasst und die Gildendaten abgeglichen haben. Persönliche Ausrüstung bleibt lokal.
 
 ## Kalender und Berechtigungen
 
@@ -75,9 +80,9 @@ npm test
 npm run build
 ```
 
-32 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+34 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, den rein lokalen Testauftrag, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, Skillbedarf, Rangkontrollen, fehlerhafte Übertragungen, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
-`scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
+`scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 
 Die Spielabnahme der neuen Handwerksbörse umfasst echte Forever-Berufs-/Reagenzdaten, Bankaktualisierung, Itemtooltips, Lesbarkeit, vollständige Aufträge mit mehreren realen Clients und die CurseForge-Installation und Aktualisierung. Der Nutzer meldete nach der ersten Alpha unter anderem abgeschnittene Beschriftungen und fehlende Itemicons; diese Version enthält die entsprechenden Änderungen für seinen nächsten Test.
 

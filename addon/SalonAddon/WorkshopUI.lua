@@ -94,6 +94,7 @@ local function materialList(parent,x,y,width,height)
     end
     return out
 end
+U.makeMaterialList=materialList
 local function selected(rows,id,key)
     for _,row in ipairs(rows) do if key(row)==id then return row end end
 end
@@ -325,7 +326,7 @@ function U.refreshOrderBadge()
     for _,row in ipairs(T.orders()) do if row.incoming and row.state=="OPEN" then incoming=incoming+1 end end
     if U.tabs and U.tabs[3] then U.tabs[3].label:SetText(incoming>0 and "Aufträge ("..incoming..")" or "Aufträge") end
     if U.mapButton then
-        if not U.mapButton.orderCount then U.mapButton.orderCount=text(U.mapButton,20,1,18,18,"",{1,.35,.32},13) end
+        if not U.mapButton.orderCount then U.mapButton.orderCount=text(U.mapButton,17,0,11,15,"",{1,.35,.32},11) end
         U.mapButton.orderCount:SetText(incoming>0 and tostring(incoming) or "")
     end
 end

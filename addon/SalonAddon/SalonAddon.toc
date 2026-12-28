@@ -3,7 +3,7 @@
 ## Notes-deDE: Gilden-Handwerksbörse, Materialgesuche, Herstellungsaufträge und Gildentermine. /salon
 ## Notes: Guild crafting, material requests, crafting orders and guild events. /salon
 ## Author: Salon
-## Version: 0.2.1
+## Version: 0.3.0
 ## SavedVariables: SalonAddonDB
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1911120
@@ -14,6 +14,8 @@ Client.lua
 Access.lua
 Guild.lua
 Workshop.lua
+Enchantments.lua
 UI.lua
 WorkshopUI.lua
+EnchantmentsUI.lua
 Core.lua

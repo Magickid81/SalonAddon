@@ -1,3 +1,9 @@
+# 0.3.0 – Verzauberungen (lokale Testversion)
+
+- Neuer Reiter mit eigener getragener Ausrüstung, nativen Itemtooltips und aktuellem Verzauberungsstand.
+- Passende bekannte Gildenverzauberungen, Verzauberer mit Online-/Datenstatus, benötigte Materialien und Kennzeichnung unbestätigter Platzvorschläge.
+- Minimap-Knopf von 40 × 40 auf 28 × 28 verkleinert, separate vorgefilterte BLP-Texturen für Minimap und Fensterkopf.
+
 # 0.2.1 – Lokale Testkorrekturen
 
 - Eigener Rezeptstatus dauerhaft sichtbar, mit Filter für Mitglieder mit Rezeptdaten und getrennten Zustandszählern. Rezeptangebote sind auch ohne erfasste Empfänger auffindbar.

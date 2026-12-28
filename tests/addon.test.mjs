@@ -89,10 +89,10 @@ check('Inactivity filter sorts offline characters and marks unknown values',`
    A={offlineDays=31,rankName='Mitglied',lastOnline='31T'},
    B={offlineDays=90,lastOnline='3M'},C={offlineDays=30},D={},E={online=true,offlineDays=100}},30)
  assert(#rows==2 and rows[1].name=='B' and rows[2].name=='A' and unknown==1)`);
-check('Real UI lifecycle builds all eight tabs, updates without frame leaks',`
+check('Real UI lifecycle builds all nine tabs, updates without frame leaks',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(S.ready and S.Guild.registered)
- S.scan();S.UI.toggle();assert(#S.UI.pages==8)
- for i=1,8 do S.UI.select(i);S.UI.dirty=true;S.UI.update() end
+ S.scan();S.UI.toggle();assert(#S.UI.pages==9)
+ for i=1,9 do S.UI.select(i);S.UI.dirty=true;S.UI.update() end
  local before=FRAME_COUNT
  for i=1,25 do S.UI.dirty=true;S.UI.update() end
  assert(FRAME_COUNT==before)
@@ -143,6 +143,40 @@ check('Recipe offers remain searchable without other guild scans and show the ow
  assert(#T.recipeOffers('Formel')==0)
  S.UI.toggle();S.UI.select(2);local page=S.UI.pages[2];page.mode='RECIPES';page.search:SetText('Testschwert');S.UI.update()
  assert(page.list.rows[1]:IsShown());page.list.rows[1].scripts.OnClick(page.list.rows[1]);S.UI.update();assert(page.product:IsShown())`,{full:true});
+
+check('Enchantments distinguish two-handed, shield, weapon and armor slot restrictions',`
+ local E=S.Enchantments
+ local sword={slot=16,link='item:900:0',equipLoc='INVTYPE_WEAPONMAINHAND'}
+ local twohand={slot=16,link='item:901:0',equipLoc='INVTYPE_2HWEAPON'}
+ local shield={slot=17,link='item:902:0',equipLoc='INVTYPE_SHIELD'}
+ assert(E.slotKind('Zweihandwaffe - Stärke')=='TWOHAND')
+ assert(E.slotMatches(E.slotKind('Enchant 2H Weapon - Agility'),twohand))
+ assert(not E.slotMatches('TWOHAND',sword) and not E.slotMatches('WEAPON',shield))
+ assert(E.slotMatches('SHIELD',shield) and not E.slotMatches('OFFHAND',shield))
+ assert(E.slotMatches(E.slotKind('Armschiene - Ausdauer'),{slot=9,link='item:903:0'}))
+ assert(E.slotKind('Brillantes Zauberöl')==nil and E.slotKind('Runed Arcanite Rod')==nil)`);
+
+check('Enchant page matches learned guild recipes to worn gear, presents makers and materials without sharing equipment',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local E,T,G=S.Enchantments,S.Workshop,S.Guild
+ local gearLink='|cff00ff00|Hitem:900:0:0:0|h[Testschwert]|h|r'
+ GetInventoryItemLink=function(_,slot) if slot==16 then return gearLink end end
+ C_Item.GetItemInfoInstant=function()return 900,'Waffe','Schwert','INVTYPE_WEAPONMAINHAND',9000,2,7 end
+ ItemLocation={CreateFromEquipmentSlot=function(_,slot)return {slot=slot} end}
+ C_Item.GetItemGUID=function(loc)return 'Item-guid-'..loc.slot end
+ C_TradeSkillUI.IsEnchantTargetValid=function(id,guid)assert(guid=='Item-guid-16');return id==201 end
+ local now=NOW;local profession={name='Verzauberkunst',rank=300,maximum=300,scannedAt=now,recipes={
+  [201]={name='Waffe - Stärke',learned=true},[202]={name='Schild - Ausdauer',learned=true},[203]={name='Waffe - Beweglichkeit',learned=true},[204]={name='Waffe - Unbekannt',learned=false}}}
+ S.db.guilds[G.key].members['Bert Rose']={professions={[333]=profession},events={},signups={}}
+ T.cache().catalogs['Bert Rose']={entries={[201]={id=201,professionID=333,name='Waffe - Stärke',scannedAt=now,reagents={{itemID=200,count=4}}}}}
+ local item=E.equipment()[15];assert(item.slot==16 and item.guid=='Item-guid-16' and item.enchantID==0)
+ local rows=E.forItem(item,'');assert(#rows==2 and rows[1].id==201 and rows[1].confirmed and not rows[2].confirmed)
+ assert(rows[1].makers[1].name=='Bert Rose' and E.materials(rows[1],rows[1].makers[1])[1].count==4)
+ S.UI.toggle();S.UI.select(9);local page=S.UI.pages[9];page.slot=16;S.UI.dirty=true;S.UI.update()
+ page.rows[1].scripts.OnClick(page.rows[1]);S.UI.update()
+ assert(page.maker:GetText():find('Bert Rose',1,true) and page.materials.rows[1].itemIcon.itemID==200)
+ assert(page.detailTitle:GetText()=='Waffe - Stärke')
+ gearLink='item:900:1234:0';S.refresh();S.UI.update();assert(page.equippedStatus:GetText():find('Bereits verzaubert',1,true))
+ assert(S.UI.mapButton:GetWidth()==28 and not T.encode('C',NOW):find('Item-guid-16',1,true))`,{full:true});
 
 check('Workshop quotes requested item quantities, merges duplicate reagents, and exposes item tooltip',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
