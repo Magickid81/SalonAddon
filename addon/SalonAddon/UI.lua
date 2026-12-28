@@ -617,20 +617,6 @@ function U.calendarPage(page)
             if self.day then page.day=self.day;page.selected=nil;page.eventPage=1;U.dirty=true end
         end)
         b.label:SetJustifyH("LEFT");b.label:SetJustifyV("TOP");b.label:SetFont(STANDARD_TEXT_FONT,12)
-        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",6,-5);b.label:SetSize(72,29)
-        b.icons={}
-        for n=1,3 do
-            local icon=CreateFrame("Button",nil,b);icon:SetPoint("TOPLEFT",6+(n-1)*24,-36);icon:SetSize(21,21)
-            icon.texture=icon:CreateTexture(nil,"ARTWORK");icon.texture:SetAllPoints(icon)
-            icon:SetScript("OnClick",function(self)
-                if self.event and b.day then page.day=b.day;page.selected=self.event.id;page.eventPage=1;U.dirty=true end
-            end)
-            icon:SetScript("OnEnter",function(self)
-                if self.event then GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetText(self.event.title);GameTooltip:AddLine(stamp(self.event.startAt));GameTooltip:Show() end
-            end)
-            icon:SetScript("OnLeave",function() GameTooltip:Hide() end)
-            icon:Hide();b.icons[n]=icon
-        end
         page.cells[i]=b
     end
     text(page,8,501,600,35,"Dungeon · Raid · Event  |  Alle Zeiten sind lokale PC-Zeit.\nTermine bleiben bis 24 Stunden nach Beginn sichtbar.",muted,12)
@@ -638,8 +624,7 @@ function U.calendarPage(page)
     page.eventRows={}
     for i=1,3 do
         local b=button(page,646,55+(i-1)*38,350,35,"",function(self) page.selected=self.event.id;U.dirty=true end)
-        b.label:SetJustifyH("LEFT");b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",38,-8);b.label:SetSize(302,27)
-        b.icon=image(b,5,4,27,27,"Interface\\Icons\\INV_Sword_04");page.eventRows[i]=b
+        b.label:SetJustifyH("LEFT");page.eventRows[i]=b
     end
     button(page,646,178,42,28,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
     page.eventCount=text(page,706,186,230,22,"",muted,12)
@@ -659,8 +644,11 @@ function U.calendarPage(page)
     button(page,884,492,112,30,"Abmelden",function() local _,notice=G.signup(page.selected,nil);S.status(notice) end)
 end
 
+local function calendarSymbol(event,size)
+    return "|T"..C.calendarIcon(event)..":"..size..":"..size.."|t"
+end
+
 function U.updateCalendar(page)
-    C.instanceCatalog("DUNGEON")
     page.heading:SetText(monthNames[page.month].." "..page.year)
     page.dayHeading:SetText(string.format("%02d.%02d.%04d",page.day,page.month,page.year))
     local monthEvents,dayEvents={},{}
@@ -676,14 +664,16 @@ function U.updateCalendar(page)
         local day=i-offset;b.day=day>=1 and day<=days and day or nil
         b:SetShown(b.day~=nil)
         if b.day then
-            local count=monthEvents[day] and #monthEvents[day] or 0
-            b.label:SetText(day..(count>0 and ("\n"..count.." Termin"..(count==1 and "" or "e")) or ""))
+            local events=monthEvents[day] or {}
+            local count=#events
+            local label=tostring(day)
+            if count>0 then
+                local symbols={}
+                for n=1,math.min(3,count) do symbols[n]=calendarSymbol(events[n],18) end
+                label=label.."\n"..count.." Termin"..(count==1 and "" or "e").."\n"..table.concat(symbols," ")
+            end
+            b.label:SetText(label)
             b:SetBackdropBorderColor(unpack(day==page.day and gold or {.20,.24,.31}))
-        end
-        for n,icon in ipairs(b.icons) do
-            local event=b.day and monthEvents[b.day] and monthEvents[b.day][n]
-            icon.event=event;icon:SetShown(event~=nil)
-            if event then icon.texture:SetTexture(C.calendarIcon(event)) end
         end
     end
     page.eventPage=math.min(page.eventPage,math.max(1,math.ceil(#dayEvents/3)))
@@ -695,8 +685,7 @@ function U.updateCalendar(page)
     for i,b in ipairs(page.eventRows) do
         local event=dayEvents[(page.eventPage-1)*3+i];b.event=event;b:SetShown(event~=nil)
         if event then
-            b.icon:SetTexture(C.calendarIcon(event))
-            b.label:SetText(date("%H:%M",event.startAt).." · "..event.title)
+            b.label:SetText(calendarSymbol(event,18).."  "..date("%H:%M",event.startAt).." · "..event.title)
         end
     end
     if not selected then page.detail:set("Kein Termin an diesem Tag.\n\nMit „Neu“ einen Dungeon, Raid oder ein anderes Gildenevent eintragen. Im Kalender einen Tag auswählen, um dessen Termine zu sehen.");return end

@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.1 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 0.6.2 ist eine lokale Testversion mit Kalenderplanung, Instanzwahl und Reservelisten. Die Spielabnahme steht aus. Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 

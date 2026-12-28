@@ -1,3 +1,8 @@
+# 0.6.2 – Kalenderoberfläche (lokale Testversion)
+
+- Nach erneutem Fehler #132: Tagesfelder verwenden den bisherigen Kalenderaufbau und zeigen Termine als eingebettete Symbole. Keine verschachtelten Icon-Schaltflächen oder unbenutzten Texturen mehr; Instanzsuche erst bei Bedarf.
+- Die Tagesauswahl sowie die Termin-, Rollen- und Reservelisten bleiben erhalten. Automatisierter Test prüft leere und belegte Tagesfelder.
+
 # 0.6.1 – Kalender-Stabilität (lokale Testversion)
 
 - Beim Öffnen des Kalenders und der Instanzauswahl werden keine nativen LFG- oder Kartenabfragen mehr ausgeführt. Statische Forever-Instanzliste und lokale Symbole bleiben verfügbar.

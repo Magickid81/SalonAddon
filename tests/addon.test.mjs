@@ -470,6 +470,22 @@ check('Opening the calendar and instance selector never invokes native LFG or ma
  assert(#S.Client.instanceCatalog('DUNGEON')==28 and #S.Client.instanceCatalog('RAID')==3)
  `,{full:true});
 
+check('The calendar day grid creates no nested buttons or unused icon textures',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
+ local create=CreateFrame;local extraWidgets=0
+ local calendarPage=S.UI.calendarPage
+ S.UI.calendarPage=function(page)
+    CreateFrame=function(kind,name,parent,template)
+        if parent and parent.kind=='Button' and (kind=='Button' or kind=='Texture') then extraWidgets=extraWidgets+1 end
+        return create(kind,name,parent,template)
+    end
+    calendarPage(page);CreateFrame=create
+ end
+ S.UI.toggle();S.UI.select(6)
+ assert(extraWidgets==0,'Calendar created '..extraWidgets..' extra button/texture widgets before any event exists')
+ for _,b in ipairs(S.UI.pages[6].cells) do assert(not b.label:GetText():find('|T',1,true)) end
+ `,{full:true});
+
 check('Date and time selectors create an instance-specific event with calendar icons',`
  NOW=os.time({year=2027,month=1,day=15,hour=12,min=0,sec=0})
  function time(t) if t then return os.time(t) end;return NOW end
@@ -494,8 +510,14 @@ check('Date and time selectors create an instance-specific event with calendar i
  assert(date('%d.%m.%Y %H:%M',event.startAt)=='17.01.2027 21:35')
  local page=U.pages[6];page.day=17;U.dirty=true;U.update()
  local found=false
- for _,b in ipairs(page.cells) do if b.day==17 then assert(b.icons[1]:IsShown() and b.icons[1].event.id==id);found=true end end
- assert(found and S.Client.calendarIcon({kind='EVENT'}):find('RoseMinimap',1,true))
+ for _,b in ipairs(page.cells) do if b.day==17 then
+    assert(b.label:GetText():find('|T'..instance.icon..':18:18|t',1,true))
+    b.scripts.OnClick(b);U.update();found=true
+ end end
+ assert(found and page.eventRows[1].event.id==id and page.eventRows[1].label:GetText():find(instance.icon,1,true))
+ assert(G.createEvent('Gildentreffen',event.startAt+60,'','EVENT'));U.update()
+ for _,b in ipairs(page.cells) do if b.day==17 then assert(b.label:GetText():find('RoseMinimap.blp',1,true)) end end
+ assert(page.eventRows[2].label:GetText():find('RoseMinimap.blp',1,true))
  `,{full:true});
 
 check('Dungeon role slots, reserve limits, raid limits and deterministic promotion',`

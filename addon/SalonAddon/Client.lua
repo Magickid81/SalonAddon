@@ -327,9 +327,8 @@ local instanceCatalog
 function C.instanceCatalog(kind)
     if not instanceCatalog then
         instanceCatalog={DUNGEON={},RAID={}}
-        -- Forever 1.60.1 crashed on first opening the calendar during the
-        -- native instance discovery. This static catalogue needs no queries
-        -- into the LFG or map subsystems, even when the editor opens.
+        -- Forever uses a static catalogue to avoid native LFG/map discovery
+        -- while rendering the calendar or opening the instance selector.
         for category,entries in pairs(M.instances) do
             for _,entry in ipairs(entries) do
                 instanceCatalog[category][#instanceCatalog[category]+1]={
