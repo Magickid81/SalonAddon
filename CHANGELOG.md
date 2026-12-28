@@ -1,3 +1,7 @@
+# 0.6.4 – Instanzsuche (lokale Testversion)
+
+- Volltextsuche über alle verfügbaren Dungeon- und Raidnamen, auf Deutsch und Englisch, unabhängig von der aktuellen Listenseite. Trefferzahl und Seitenanzeige passen sich beim Tippen an.
+
 # 0.6.3 – Termin-Editor (lokale Testversion)
 
 - Nach erneutem nativen Clientabsturz wird der Termin-Editor als kompaktes Formular mit blätterbarer Instanzliste und direkter Datum-/Uhrzeitauswahl angezeigt. Die großen verschachtelten Auswahlfenster werden nicht mehr erzeugt.

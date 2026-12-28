@@ -139,6 +139,19 @@ M.instances={
     },
 }
 
+local function instanceSearchKey(value)
+    return value:lower():gsub("Ä","ae"):gsub("ä","ae"):gsub("Ö","oe"):gsub("ö","oe")
+        :gsub("Ü","ue"):gsub("ü","ue"):gsub("ẞ","ss"):gsub("ß","ss")
+end
+
+function M.instanceMatches(instance,query)
+    local names=instanceSearchKey(instance.name.." "..instance.en)
+    for word in instanceSearchKey(query):gmatch("%S+") do
+        if not names:find(word,1,true) then return false end
+    end
+    return true
+end
+
 function M.instance(kind,id,title)
     for _,entry in ipairs(M.instances[kind] or {}) do
         if id==entry[1] or title and (title==entry[2] or title==entry[3]) then return entry end

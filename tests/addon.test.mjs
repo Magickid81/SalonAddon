@@ -503,6 +503,28 @@ check('New calendar entry opens a compact editor without popup widgets',`
  S.UI.select(1);assert(not editor:IsShown())
  `,{full:true});
 
+check('Dungeon and raid full-text searches filter every page and preserve input focus',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');S.UI.toggle();S.UI.select(6)
+ local page=S.UI.pages[6];page.new.scripts.OnClick(page.new)
+ local f=S.UI.editor;local before=FRAME_COUNT
+ assert(f.instanceSearch:IsShown() and f.instanceCount:GetText():find('28 Treffer',1,true))
+ f.instanceNext.scripts.OnClick(f.instanceNext);assert(f.instancePage==2)
+ f.instanceSearch.focus=true;f.instanceSearch:SetText('TODES')
+ assert(f.instancePage==1 and f.instanceSearch.focus and f.instanceRows[1].instance.id==36)
+ assert(not f.instanceRows[2]:IsShown() and f.instanceCount:GetText():find('1 Treffer',1,true))
+ f.instanceSearch:SetText('HOEHLEN wehklag');assert(f.instanceRows[1].instance.id==43 and f.instanceSearch.focus)
+ f.instanceSearch:SetText('DÜSTER');assert(f.instanceRows[1].instance.id==429)
+ f.instanceSearch:SetText('BLACKROCK');assert(f.instanceRows[1].instance and f.instanceRows[2].instance)
+ f.instanceSearch:SetText('unbekannt');assert(f.instanceRows[1].custom and f.instanceCount:GetText():find('0 Treffer',1,true))
+ f.instanceSearch:SetText('DEADMINES');f.instanceRows[1].scripts.OnClick(f.instanceRows[1]);assert(f.instance.id==36)
+ f.kindButtons[2].scripts.OnClick(f.kindButtons[2]);assert(f.instanceSearch:GetText()=='' and not f.instance)
+ f.instanceSearch:SetText('HYJAL summit');assert(f.instanceRows[1].instance.id==2981 and not f.instanceRows[2]:IsShown())
+ f.instanceSearch:SetText('onyxia');f.instanceRows[1].scripts.OnClick(f.instanceRows[1]);assert(f.instance.id==249)
+ f.kindButtons[3].scripts.OnClick(f.kindButtons[3]);assert(not f.instanceSearch:IsShown() and not f.instanceSearch.hint:IsShown())
+ f.cancel.scripts.OnClick(f.cancel);page.new.scripts.OnClick(page.new);assert(f.instanceSearch:GetText()=='' and f.instancePage==1)
+ assert(FRAME_COUNT==before)
+ `,{full:true});
+
 check('Date and time selectors create an instance-specific event with calendar icons',`
  NOW=os.time({year=2027,month=1,day=15,hour=12,min=0,sec=0})
  function time(t) if t then return os.time(t) end;return NOW end

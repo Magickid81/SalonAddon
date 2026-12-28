@@ -394,6 +394,36 @@ local function changeEventTime(f,delta)
     f.timeInput:SetText(string.format("%02d:%02d",math.floor(minutes/60),minutes%60));f.validation:SetText("")
 end
 
+local function updateInstanceList(f)
+    local event=f.kind=="EVENT"
+    local query=f.instanceSearch:GetText()
+    local rows={}
+    if not event then
+        for _,instance in ipairs(C.instanceCatalog(f.kind)) do
+            if M.instanceMatches(instance,query) then rows[#rows+1]=instance end
+        end
+    end
+    -- Keep custom instances available when browsing or when a search has no matches.
+    local showCustom=not event and (not query:find("%S") or #rows==0)
+    local count=#rows+(showCustom and 1 or 0)
+    local size=#f.instanceRows
+    local pages=math.max(1,math.ceil(count/size))
+    f.instancePage=math.max(1,math.min(f.instancePage,pages))
+    f.instanceCount:SetShown(not event);f.instancePrev:SetShown(not event);f.instanceNext:SetShown(not event)
+    f.instanceCount:SetText(#rows.." Treffer · "..f.instancePage.." / "..pages)
+    f.instancePrev:SetEnabled(f.instancePage>1);f.instanceNext:SetEnabled(f.instancePage<pages)
+    for i,b in ipairs(f.instanceRows) do
+        local n=(f.instancePage-1)*size+i
+        b.instance=rows[n];b.custom=showCustom and n==count
+        b:SetShown(b.instance~=nil or b.custom)
+        if b.instance or b.custom then
+            b.label:SetText(b.instance and (b.instance.name.." · "..b.instance.capacity.." Spieler") or "Andere Instanz")
+            local selected=b.instance and f.instance and b.instance.id==f.instance.id or b.custom and f.customInstance
+            b:SetBackdropBorderColor(unpack(selected and gold or normalBorder))
+        end
+    end
+end
+
 local function updateEventKind(f)
     local custom=f.kind=="EVENT" or f.customInstance
     local event=f.kind=="EVENT"
@@ -408,26 +438,11 @@ local function updateEventKind(f)
             ..(f.kind=="DUNGEON" and instance.capacity==5 and "\n1 Tank · 1 Heiler · 3 Schaden" or ""))
     else f.instanceSummary:SetText("Bitte rechts eine Instanz auswählen.") end
     for _,b in ipairs(f.kindButtons) do b:SetBackdropBorderColor(unpack(b.kind==f.kind and gold or normalBorder)) end
-    local rows=event and {} or C.instanceCatalog(f.kind)
-    local count=event and 0 or #rows+1
-    local size=#f.instanceRows
-    local pages=math.max(1,math.ceil(count/size))
-    f.instancePage=math.max(1,math.min(f.instancePage,pages))
     f.instanceHeading:SetText(event and "Gemeinsames Gildenevent" or f.kind=="RAID" and "Raid auswählen" or "Dungeon auswählen")
     f.instanceHint:SetShown(event)
-    f.instanceCount:SetShown(not event);f.instancePrev:SetShown(not event);f.instanceNext:SetShown(not event)
-    f.instanceCount:SetText(f.instancePage.." / "..pages)
-    f.instancePrev:SetEnabled(f.instancePage>1);f.instanceNext:SetEnabled(f.instancePage<pages)
-    for i,b in ipairs(f.instanceRows) do
-        local n=(f.instancePage-1)*size+i
-        b.instance=rows[n];b.custom=not event and n==count
-        b:SetShown(b.instance~=nil or b.custom)
-        if b.instance or b.custom then
-            b.label:SetText(b.instance and (b.instance.name.." · "..b.instance.capacity.." Spieler") or "Andere Instanz")
-            local selected=b.instance and f.instance and b.instance.id==f.instance.id or b.custom and f.customInstance
-            b:SetBackdropBorderColor(unpack(selected and gold or normalBorder))
-        end
-    end
+    f.instanceSearch:SetShown(not event);f.instanceSearch.hint:SetShown(not event)
+    f.instanceSearch.hint:SetText(f.kind=="RAID" and "Raid suchen (Name)" or "Dungeon suchen (Name)")
+    updateInstanceList(f)
 end
 
 local function createEventEditor()
@@ -442,7 +457,7 @@ local function createEventEditor()
             if f.kind==self.kind then return end
             f.kind=self.kind;f.instance=nil;f.customInstance=false;f.instancePage=1
             f.capacity=f.kind=="RAID" and 40 or 5;f.titleInput:SetText("");f.validation:SetText("")
-            updateEventKind(f)
+            f.instanceSearch:ClearFocus();f.instanceSearch:SetText("");updateEventKind(f)
         end)
         b.kind=kind;f.kindButtons[i]=b
     end
@@ -464,9 +479,10 @@ local function createEventEditor()
     f.noteInput=edit(f,24,365,336,"Hinweis (optional)",180)
     f.instanceHeading=text(f,410,57,390,26,"",gold,16)
     f.instanceHint=text(f,410,99,390,100,"Wähle Datum und Uhrzeit und gib links einen Titel für das Event ein.",muted,14)
+    f.instanceSearch=edit(f,410,111,390,"Dungeon suchen (Name)",80)
     f.instanceRows={}
     for i=1,6 do
-        local b=button(f,410,91+(i-1)*43,390,39,"",function(self)
+        local b=button(f,410,144+(i-1)*37,390,34,"",function(self)
             if not self.instance and not self.custom then return end
             f.instance=self.instance;f.customInstance=self.custom==true
             if self.instance then f.capacity=self.instance.capacity
@@ -475,9 +491,11 @@ local function createEventEditor()
         end)
         b.label:SetJustifyH("LEFT");f.instanceRows[i]=b
     end
-    f.instancePrev=button(f,410,351,62,30,"<",function() f.instancePage=f.instancePage-1;updateEventKind(f) end)
-    f.instanceNext=button(f,738,351,62,30,">",function() f.instancePage=f.instancePage+1;updateEventKind(f) end)
-    f.instanceCount=text(f,486,358,238,22,"",muted,12);f.instanceCount:SetJustifyH("CENTER")
+    f.instancePrev=button(f,410,371,62,30,"<",function() f.instancePage=f.instancePage-1;updateInstanceList(f) end)
+    f.instanceNext=button(f,738,371,62,30,">",function() f.instancePage=f.instancePage+1;updateInstanceList(f) end)
+    f.instanceCount=text(f,486,378,238,22,"",muted,12);f.instanceCount:SetJustifyH("CENTER")
+    f.instanceSearch:SetScript("OnTextChanged",function() f.instancePage=1;updateInstanceList(f) end)
+    f.instanceSearch:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     f.validation=text(f,24,405,776,34,"",muted,12)
     f.save=button(f,24,445,374,34,"Speichern",function()
         local when=C.parseDate(f.dateInput:GetText().." "..f.timeInput:GetText(),time())
@@ -503,7 +521,7 @@ local function createEventEditor()
     end)
     U.deleteEventButton=f.delete
     f:SetScript("OnHide",function()
-        f.titleInput:ClearFocus();f.dateInput:ClearFocus();f.timeInput:ClearFocus();f.noteInput:ClearFocus()
+        f.titleInput:ClearFocus();f.dateInput:ClearFocus();f.timeInput:ClearFocus();f.noteInput:ClearFocus();f.instanceSearch:ClearFocus()
     end)
     return f
 end
@@ -517,7 +535,7 @@ function U.openEventEditor(day,event)
     f.instance=event and C.calendarInstance(f.kind,event.instanceID,event.title) or nil
     f.customInstance=event~=nil and f.kind~="EVENT" and not f.instance
     f.capacity=event and event.capacity or (f.kind=="RAID" and 40 or 5)
-    f.instancePage=1
+    f.instanceSearch:SetText("");f.instancePage=1
     if f.instance or f.customInstance then
         local rows=C.instanceCatalog(f.kind);local n=#rows+1
         for i,instance in ipairs(rows) do if f.instance and instance.id==f.instance.id then n=i;break end end
