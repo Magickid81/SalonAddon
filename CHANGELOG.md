@@ -1,3 +1,9 @@
+# 1.1.2 – Fortschrittsbalken und Navigation (lokale Testversion)
+
+- Echte farbige Balken für die Fertigkeitsstände auf der Startseite. Die aktive Seitennavigation bleibt nach einem Mauswechsel hervorgehoben.
+- Berufsgruppen im Rezeptbaum zeigen die passenden WoW-Berufssymbole. Der Kalender erhält eine scrollbare Teilnehmerliste mit größeren Klassensymbolen, separaten Namen, Klassen, Rollen und Anmeldestatus.
+- Die erfolgreiche Sichtprüfung von Startseite und Berufe & Material mit Version 1.1.1 bestätigte den verzögerten Aufbau im Forever-Client. Der begrenzte Aufbau bleibt erhalten.
+
 # 1.1.1 – Reduzierter Aufbau beim Öffnen (lokale Testversion)
 
 - Seitennavigation und Startseite öffnen mit weniger UI-Elementen. Weitere Reiter werden beim ersten Besuch aufgebaut und anschließend wiederverwendet. Klassensymbole, Dashboard-Symbole und Fortschrittsanzeige verwenden kompakte Textdarstellungen.

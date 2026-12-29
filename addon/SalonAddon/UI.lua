@@ -5,7 +5,7 @@ S.UI=U
 local gold={.93,.77,.53};local muted={.66,.68,.74};local white={.94,.94,.96}
 local theme={sidebar={.112,.113,.145,1},surface={.155,.157,.19,1},button={.18,.18,.22,1},
     row={.115,.116,.147,1},alternate={.135,.136,.168,1},branch={.18,.162,.205,1},
-    selected={.27,.19,.235,1},border={.29,.29,.34,1},separator={.205,.207,.245,1}}
+    selected={.27,.19,.235,1},border={.29,.29,.34,1},separator={.205,.207,.245,1},track={.26,.26,.30,1}}
 local windowWidth,windowHeight=1260,690
 local pageLeft,pageTop=228,100
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
@@ -138,6 +138,14 @@ end
 local professionIcons={[164]="Trade_BlackSmithing",[165]="INV_Misc_ArmorKit_17",[171]="Trade_Alchemy",[182]="Trade_Herbalism",
     [185]="INV_Misc_Food_15",[186]="Trade_Mining",[197]="Trade_Tailoring",[202]="Trade_Engineering",[333]="Trade_Engraving",
     [356]="Trade_Fishing",[393]="INV_Misc_Pelt_Wolf_01",[129]="Spell_Holy_SealOfSacrifice"}
+local professionIDs={Angeln=356,Bergbau=186,["Erste Hilfe"]=129,Kochkunst=185,Lederverarbeitung=165,Schmiedekunst=164,
+    Schneiderei=197,Verzauberkunst=333,Alchemie=171,Ingenieurskunst=202,["Kräuterkunde"]=182,["Kürschnerei"]=393,
+    Fishing=356,Mining=186,["First Aid"]=129,Cooking=185,Leatherworking=165,Blacksmithing=164,Tailoring=197,
+    Enchanting=333,Alchemy=171,Engineering=202,Herbalism=182,Skinning=393}
+function U.professionIcon(id,name)
+    local icon=professionIcons[id] or professionIcons[professionIDs[name]]
+    return icon and "Interface\\Icons\\"..icon or nil
+end
 
 local function home(page)
     local crest=panel(page,8,2,298,526)
@@ -169,7 +177,8 @@ local function home(page)
         slot.icon=text(slot,0,2,28,30,"",white,13)
         slot.label=text(slot,35,0,208,19,"",white,13)
         slot.rank=text(slot,241,0,75,19,"",muted,12);slot.rank:SetJustifyH("RIGHT")
-        slot.progress=text(slot,35,20,280,17,"",white,13)
+        local track=image(slot,35,23,280,5,"Interface\\Buttons\\WHITE8X8");track:SetVertexColor(unpack(theme.track))
+        slot.fill=image(slot,35,23,1,5,"Interface\\Buttons\\WHITE8X8");slot.fill:SetVertexColor(unpack(gold))
         page.professionRows[i]=slot
     end
     page.professionEmpty=text(professions,16,58,640,65,"Öffne deine Berufe, um Rezepte und Fertigkeitsstand zu erfassen.",muted,14)
@@ -208,11 +217,10 @@ local function updateHome(page)
     for i,row in ipairs(page.professionRows) do
         local p=professions[i];row:SetShown(p~=nil)
         if p then
-            row.icon:SetText("|TInterface\\Icons\\"..(professionIcons[p.id] or "INV_Misc_Book_09")..":26:26|t")
+            row.icon:SetText("|T"..(U.professionIcon(p.id,p.name) or "Interface\\Icons\\INV_Misc_Book_09")..":26:26|t")
             row.label:SetText(p.name);row.rank:SetText(tostring(p.rank or 0).." / "..tostring(p.maximum or 0))
             local fraction=type(p.maximum)=="number" and p.maximum>0 and math.max(0,math.min(1,(p.rank or 0)/p.maximum)) or 0
-            local segments=math.floor(fraction*20+.5)
-            row.progress:SetText(colored(string.rep("━",segments),"ffedc788")..colored(string.rep("━",20-segments),"ff41414e"))
+            row.fill:SetShown(fraction>0);row.fill:SetWidth(math.max(1,280*fraction))
         end
     end
     local lines={}
@@ -375,7 +383,8 @@ function U.create()
         local b=button(U.sidebar,10,102+(i-1)*52,186,46,label,function() U.select(i) end)
         b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",43,-14);b.label:SetSize(138,24);b.label:SetJustifyH("LEFT")
         text(b,12,11,26,26,"|TInterface\\Icons\\"..navIcons[i]..":23:23|t",white,12)
-        b.indicator=text(b,0,10,9,29,"▎",gold,22)
+        b.indicator=text(b,2,15,9,22,">",gold,12)
+        b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(self.selectedRow and gold or theme.sidebar)) end)
         U.tabs[i]=b
         local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",pageLeft,-pageTop);page:SetSize(1020,540);page:Hide();U.pages[i]=page
     end
@@ -744,23 +753,34 @@ local function participantLine(signup)
     if not class then return signup.name.." · Klasse unbekannt" end
     return "|TInterface\\Icons\\ClassIcon_"..class[2]..":16:16|t "..colored(signup.name.." · "..class[1],class[3])
 end
+local function classSummary(event)
+    local counts={}
+    for _,signup in ipairs(event.signups) do
+        if signup.status=="main" then
+            local class=participantClass(signup.name);local label=class and class[1] or "Unbekannt"
+            counts[label]=(counts[label] or 0)+1
+        end
+    end
+    local summary={};for class,count in pairs(counts) do summary[#summary+1]=class.." ×"..count end;table.sort(summary)
+    return table.concat(summary," · ")
+end
+local function eventOccupancy(event)
+    if event.capacity then return event.mainCount.."/"..event.capacity.." Plätze · "..event.reserveCount.."/"..event.reserveLimit.." Reserve" end
+    return event.mainCount.." angemeldet"
+end
 local function calendarEventLines(event)
     local lines={event.title,M.kinds[event.kind].." · "..stamp(event.startAt),"Ersteller: "..event.owner}
-    if event.capacity then
-        lines[#lines+1]=event.mainCount.."/"..event.capacity.." Plätze · "..event.reserveCount.."/"..event.reserveLimit.." Reserve"
-    else lines[#lines+1]=event.mainCount.." angemeldet" end
+    lines[#lines+1]=eventOccupancy(event)
     local limits=event.kind=="DUNGEON" and event.capacity==5 and {TANK=1,HEALER=1,DAMAGER=3}
-    local names={TANK={},HEALER={},DAMAGER={}};local reserve,overflow={},{};local classCounts={}
+    local names={TANK={},HEALER={},DAMAGER={}};local reserve,overflow={},{}
     for _,signup in ipairs(event.signups) do
         if signup.status=="main" then
             local group=names[signup.role];group[#group+1]=participantLine(signup)
-            local class=participantClass(signup.name);local label=class and class[1] or "Unbekannt"
-            classCounts[label]=(classCounts[label] or 0)+1
         elseif signup.status=="reserve" then reserve[#reserve+1]=roleNames[signup.role].." · "..participantLine(signup)
         elseif signup.status=="overflow" then overflow[#overflow+1]=roleNames[signup.role].." · "..participantLine(signup) end
     end
-    local summary={};for class,count in pairs(classCounts) do summary[#summary+1]=class.." ×"..count end;table.sort(summary)
-    if #summary>0 then lines[#lines+1]="Klassen · "..table.concat(summary," · ") end
+    local summary=classSummary(event)
+    if summary~="" then lines[#lines+1]="Klassen · "..summary end
     for _,role in ipairs(calendarRoles) do
         local group=names[role]
         local count=tostring(#group)..(limits and "/"..limits[role] or "")
@@ -826,8 +846,8 @@ function U.calendarPage(page)
     text(page,8,501,550,35,"Dungeon · Raid · Event  |  Alle Zeiten sind lokale PC-Zeit.\nTermine bleiben bis 24 Stunden nach Beginn sichtbar.",muted,12)
     page.dayHeading=text(page,578,10,418,30,"",gold,18)
     page.eventRows={}
-    for i=1,3 do
-        local b=button(page,578,44+(i-1)*29,418,27,"",function(self) page.selected=self.event.id;U.dirty=true end)
+    for i=1,2 do
+        local b=button(page,578,40+(i-1)*28,418,26,"",function(self) page.selected=self.event.id;U.dirty=true end)
         b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",8,-4);b.label:SetSize(402,22);b.label:SetJustifyH("LEFT")
         b:SetScript("OnEnter",function(self)
             self:SetBackdropBorderColor(unpack(gold));if self.event then calendarTooltip(self,{self.event}) end
@@ -835,10 +855,29 @@ function U.calendarPage(page)
         b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(normalBorder));GameTooltip:Hide() end)
         page.eventRows[i]=b
     end
-    button(page,578,137,42,27,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
-    page.eventCount=text(page,638,144,280,22,"",muted,12)
-    button(page,954,137,42,27,">",function() page.eventPage=page.eventPage+1;U.dirty=true end)
-    page.detail=scrollText(page,578,177,408,233)
+    button(page,578,100,42,26,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
+    page.eventCount=text(page,638,106,280,22,"",muted,12)
+    button(page,954,100,42,26,">",function() page.eventPage=page.eventPage+1;U.dirty=true end)
+    page.detail=scrollText(page,578,136,408,58)
+    page.participantHeading=text(page,578,199,160,20,"Teilnehmer",gold,15)
+    page.participantCount=text(page,747,200,120,19,"",muted,12)
+    local function moveParticipants(delta)
+        page.participantOffset=math.max(1,(page.participantOffset or 1)+delta);U.dirty=true
+    end
+    page.participantPrev=button(page,924,195,32,22,"<",function() moveParticipants(-5) end)
+    page.participantNext=button(page,964,195,32,22,">",function() moveParticipants(5) end)
+    page.participantList=panel(page,578,221,418,189);page.participantRows={}
+    page.participantList:EnableMouseWheel(true);page.participantList:SetScript("OnMouseWheel",function(_,delta) moveParticipants(-delta*3) end)
+    for i=1,5 do
+        local row=panel(page.participantList,1,1+(i-1)*37,416,36)
+        row.icon=text(row,8,3,33,32,"",white,13)
+        row.name=text(row,47,3,235,18,"",white,14)
+        row.class=text(row,47,20,236,16,"",muted,11)
+        row.role=text(row,287,3,120,18,"",gold,13);row.role:SetJustifyH("RIGHT")
+        row.status=text(row,287,20,120,16,"",muted,11);row.status:SetJustifyH("RIGHT")
+        row:EnableMouseWheel(true);row:SetScript("OnMouseWheel",function(_,delta) moveParticipants(-delta*3) end)
+        page.participantRows[i]=row
+    end
     page.invite=button(page,578,417,418,28,"Teilnehmer einladen",function()
         local _,notice=G.inviteEvent(page.selected);S.status(notice)
     end)
@@ -863,6 +902,41 @@ end
 
 local function calendarSymbol(event,size)
     return "|T"..C.calendarIcon(event)..":"..size..":"..size.."|t"
+end
+
+local function updateParticipants(page,event)
+    local rows={}
+    if event then
+        for _,status in ipairs({"main","reserve","overflow"}) do
+            for _,role in ipairs(calendarRoles) do
+                for _,signup in ipairs(event.signups) do
+                    if signup.status==status and signup.role==role then rows[#rows+1]=signup end
+                end
+            end
+        end
+    end
+    local visible=event~=nil
+    for _,widget in ipairs({page.participantList,page.participantHeading,page.participantCount,page.participantPrev,page.participantNext}) do widget:SetShown(visible) end
+    local size=#page.participantRows
+    local offset=math.max(1,math.min(page.participantOffset or 1,math.max(1,#rows-size+1)))
+    page.participantOffset=offset
+    page.participantCount:SetText(#rows>0 and (offset.."–"..math.min(#rows,offset+size-1).." / "..#rows) or "0 Anmeldungen")
+    page.participantPrev:SetEnabled(offset>1);page.participantNext:SetEnabled(offset+size<=#rows)
+    for i,row in ipairs(page.participantRows) do
+        local signup=rows[offset+i-1];row:SetShown(signup~=nil)
+        if signup then
+            local class=participantClass(signup.name);local member=G.roster[signup.name]
+            local icon=class and "Interface\\Icons\\ClassIcon_"..class[2] or "Interface\\Icons\\INV_Misc_QuestionMark"
+            row.icon:SetText("|T"..icon..":29:29|t")
+            row.name:SetText(class and colored(signup.name,class[3]) or signup.name)
+            local level=member and member.level
+            if issecretvalue and issecretvalue(level) then level=nil end
+            row.class:SetText((type(level)=="number" and "Stufe "..level.." · " or "")..(class and class[1] or "Klasse unbekannt"))
+            row.role:SetText(roleNames[signup.role])
+            row.status:SetText(signup.status=="main" and "Bestätigt" or signup.status=="reserve" and "Reserve" or "Ohne Zusage")
+            rowStyle(row,signup.name==S.me,false,i%2==0)
+        end
+    end
 end
 
 function U.updateCalendar(page)
@@ -894,8 +968,9 @@ function U.updateCalendar(page)
             rowStyle(b,day==page.day,false,i%2==0)
         end
     end
-    page.eventPage=math.min(page.eventPage,math.max(1,math.ceil(#dayEvents/3)))
-    page.eventCount:SetText(#dayEvents.." Termine · "..page.eventPage.." / "..math.max(1,math.ceil(#dayEvents/3)))
+    local eventRows=#page.eventRows
+    page.eventPage=math.min(page.eventPage,math.max(1,math.ceil(#dayEvents/eventRows)))
+    page.eventCount:SetText(#dayEvents.." Termine · "..page.eventPage.." / "..math.max(1,math.ceil(#dayEvents/eventRows)))
     local selected
     for _,event in ipairs(dayEvents) do if event.id==page.selected then selected=event end end
     if not selected and #dayEvents>0 then selected=dayEvents[1];page.selected=selected.id end
@@ -904,7 +979,7 @@ function U.updateCalendar(page)
     page.edit:SetShown(ownSelected);page.invite:SetShown(selected~=nil)
     page.invite:SetEnabled(selected~=nil and selected.mainCount>0)
     for i,b in ipairs(page.eventRows) do
-        local event=dayEvents[(page.eventPage-1)*3+i];b.event=event;b:SetShown(event~=nil)
+        local event=dayEvents[(page.eventPage-1)*eventRows+i];b.event=event;b:SetShown(event~=nil)
         if event then
             b.label:SetText(calendarSymbol(event,18).."  "..date("%H:%M",event.startAt).." · "..event.title)
             rowStyle(b,event.id==page.selected,false,i%2==0)
@@ -912,12 +987,20 @@ function U.updateCalendar(page)
     end
     if not selected then
         page.detailEventID=nil;C.call(page.detail.scroll.SetVerticalScroll,page.detail.scroll,0)
-        page.detail:set("Kein Termin an diesem Tag.\n\nMit „Neu“ einen Dungeon, Raid oder ein anderes Gildenevent eintragen. Im Kalender einen Tag auswählen, um dessen Termine zu sehen.");return
+        page.detail.scroll:SetHeight(233);page.detail:set("Kein Termin an diesem Tag.\n\nMit „Neu“ einen Dungeon, Raid oder ein anderes Gildenevent eintragen.")
+        updateParticipants(page,nil);return
     end
-    page.detail:set(table.concat(calendarEventLines(selected),"\n"))
+    local summary={"Ersteller: "..selected.owner.." · "..eventOccupancy(selected)}
+    local roleCounts=selected.roleCounts
+    local limits=selected.kind=="DUNGEON" and selected.capacity==5
+    summary[#summary+1]="Tank "..roleCounts.TANK..(limits and "/1" or "").." · Heiler "..roleCounts.HEALER..(limits and "/1" or "").." · Schaden "..roleCounts.DAMAGER..(limits and "/3" or "")
+    local classes=classSummary(selected);if classes~="" then summary[#summary+1]="Klassen · "..classes end
+    if selected.note and selected.note~="" then summary[#summary+1]="Hinweis: "..selected.note end
+    page.detail.scroll:SetHeight(58);page.detail:set(table.concat(summary,"\n"))
     if page.detailEventID~=selected.id then
-        page.detailEventID=selected.id;C.call(page.detail.scroll.SetVerticalScroll,page.detail.scroll,0)
+        page.detailEventID=selected.id;page.participantOffset=1;C.call(page.detail.scroll.SetVerticalScroll,page.detail.scroll,0)
     end
+    updateParticipants(page,selected)
 end
 
 function U.calendarWarning(event,phase)

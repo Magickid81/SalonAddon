@@ -114,6 +114,7 @@ check('Sidebar layout fits the viewport and dashboard displays guild data in reu
  assert(U.frame:GetWidth()*U.frame.scale<UIParent:GetWidth() and U.frame:GetHeight()*U.frame.scale<UIParent:GetHeight())
  assert(page.homeName:GetText()==S.me and page.metrics[1]:GetText()=='1' and page.metrics[2]:GetText()=='1')
  assert(page.professionRows[1]:IsShown() and page.professionRows[1].label:GetText()=='Schmiedekunst')
+ assert(page.professionRows[1].fill:GetWidth()==280 and page.professionRows[1].fill:IsShown())
  assert(page.homeEvents:GetText():find('Gildenabend',1,true))
  U.tabs[6].scripts.OnClick(U.tabs[6]);assert(U.pages[6].built and U.tab==6 and U.pageTitle:GetText()=='Kalender' and U.tabs[6].indicator:IsShown() and not U.tabs[1].indicator:IsShown())
  local loaded=FRAME_COUNT;U.select(1);U.select(6);assert(FRAME_COUNT==loaded,'switching tabs rebuilt widgets')
@@ -277,6 +278,7 @@ check('Profession tree expands and collapses native categories and searches leav
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());S.UI.toggle();S.UI.select(4)
  local page=S.UI.pages[4];local tree=page.list
  assert(#tree.nodes==1 and tree.nodes[1].label=='Schmiedekunst')
+ assert(tree.rows[1].label:GetText():find('Trade_BlackSmithing',1,true) and S.UI.professionIcon(nil,'Angeln'):find('Trade_Fishing',1,true) and S.UI.professionIcon(nil,'Bergbau'):find('Trade_Mining',1,true))
  tree.rows[1].scripts.OnClick(tree.rows[1]);S.UI.update()
  assert(#tree.nodes==3 and tree.nodes[2].label=='Rüstung' and tree.nodes[3].label=='Waffen')
  tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update()
@@ -653,11 +655,13 @@ check('Calendar tooltips list roles and character classes and invitations target
  assert(G.createEvent('Burg Shadowfang',NOW+3600,'Treffpunkt','DUNGEON',33,5))
  local id=next(G.own().events);assert(G.signup(id,'TANK'))
  G.roster['Dora Rose']={rankIndex=1,online=true,className='Jäger',classFile='HUNTER'};G.roster['Eli Rose']={rankIndex=1,online=true,className='Druide',classFile='DRUID'}
+ G.roster['Fia Rose']={rankIndex=1,online=false,className='Paladin',classFile='PALADIN'}
  local calendars=S.db.guilds[G.key].calendars
  calendars['Bert Rose']={events={},signups={[id]='HEALER'},signupTimes={[id]=NOW+1},sentAt=NOW,revision=1}
  calendars['Dora Rose']={events={},signups={[id]='DAMAGER'},signupTimes={[id]=NOW+2},sentAt=NOW,revision=1}
  calendars['Cara Rose']={events={},signups={[id]='DAMAGER'},signupTimes={[id]=NOW+3},sentAt=NOW,revision=1}
  calendars['Eli Rose']={events={},signups={[id]='HEALER'},signupTimes={[id]=NOW+4},sentAt=NOW,revision=1}
+ calendars['Fia Rose']={events={},signups={[id]='HEALER'},signupTimes={[id]=NOW+5},sentAt=NOW,revision=1}
  local tooltipLines={}
  GameTooltip.SetText=function(_,value)tooltipLines={value}end
  GameTooltip.AddLine=function(_,value)tooltipLines[#tooltipLines+1]=value end
@@ -668,8 +672,12 @@ check('Calendar tooltips list roles and character classes and invitations target
  page.detail.set=function(self,data)details=data;originalSet(self,data)end
  S.UI.dirty=true;S.UI.update()
  assert(G.roster['Bert Rose'].classFile=='PRIEST' and G.roster['Bert Rose'].className=='Priester')
- assert(details:find('Heiler (1/1)',1,true) and details:find('Bert Rose · Priester',1,true) and details:find('Reserve',1,true))
- assert(details:find('Dora Rose · Jäger',1,true) and details:find('Cara Rose · Magier',1,true) and details:find('ClassIcon_Priest',1,true))
+ assert(details:find('Heiler 1/1',1,true) and details:find('Reserve',1,true))
+ assert(page.participantRows[2].name:GetText():find('Bert Rose',1,true) and page.participantRows[2].class:GetText():find('Priester',1,true) and page.participantRows[2].icon:GetText():find('ClassIcon_Priest',1,true))
+ assert(page.participantRows[3].name:GetText():find('Dora Rose',1,true) and page.participantRows[3].class:GetText():find('Jäger',1,true) and page.participantRows[4].class:GetText():find('Magier',1,true))
+ assert(page.participantRows[5].status:GetText()=='Reserve' and page.participantCount:GetText()=='1–5 / 6')
+ page.participantNext.scripts.OnClick(page.participantNext);S.UI.update()
+ assert(page.participantRows[5].name:GetText():find('Fia Rose',1,true) and page.participantRows[5].class:GetText():find('Paladin',1,true))
  assert(details:find('Priester ×1',1,true) and details:find('Jäger ×1',1,true) and details:find('Magier ×1',1,true))
  local dayButton;for _,b in ipairs(page.cells) do if b.day==page.day then dayButton=b end end
  dayButton.scripts.OnEnter(dayButton);local tip=table.concat(tooltipLines,' ')

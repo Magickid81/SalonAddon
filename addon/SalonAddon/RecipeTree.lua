@@ -107,6 +107,10 @@ function U.createRecipeTree(parent,x,y,width,height,number,onSelect)
                     local segment="g:"..name
                     if not node.children[segment] then
                         node.children[segment]=branch(name,node.key.."/"..#name..":"..name,depth-1)
+                        if depth==1 then
+                            local recipe=row.recipe or row
+                            node.children[segment].icon=U.professionIcon(recipe.professionName==name and recipe.professionID or nil,name)
+                        end
                     end
                     node=node.children[segment];ancestors[#ancestors+1]=node
                 end
@@ -143,7 +147,9 @@ function U.createRecipeTree(parent,x,y,width,height,number,onSelect)
                     U.setItem(b,nil)
                     b.label:SetPoint("TOPLEFT",10+indent,-8);b.label:SetSize(width-20-indent,rowHeight-9)
                     b.label:SetTextColor(unpack(gold))
-                    b.label:SetText((node.expanded and "−  " or "+  ")..node.label.." ("..node.count..")")
+                    local symbolSize=math.min(24,rowHeight-12)
+                    local icon=node.icon and "|T"..node.icon..":"..symbolSize..":"..symbolSize.."|t  " or ""
+                    b.label:SetText((node.expanded and "−  " or "+  ")..icon..node.label.." ("..node.count..")")
                     w.rowStyle(b,false,true,i%2==0)
                 else
                     local itemID=node.data.output or node.data.itemID

@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 1.0.2 wurde als Release zu CurseForge hochgeladen. Version 1.1.1 ist der lokale Teststand mit Seitennavigation, Gildendashboard und Klassenübersicht im Kalender. Weitere Ansichten werden bei Bedarf aufgebaut. Der Stand der Spielabnahme steht in [docs/ABNAHME-1.0.md](docs/ABNAHME-1.0.md). Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 1.0.2 wurde als Release zu CurseForge hochgeladen. Version 1.1.2 ist der lokale Teststand mit Seitennavigation, Gildendashboard und Klassenübersicht im Kalender. Weitere Ansichten werden bei Bedarf aufgebaut. Der Stand der Spielabnahme steht in [docs/ABNAHME-1.0.md](docs/ABNAHME-1.0.md). Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
