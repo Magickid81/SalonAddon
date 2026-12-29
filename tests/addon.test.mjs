@@ -102,6 +102,19 @@ check('Real UI lifecycle builds all eight tabs, updates without frame leaks',`
  for i=1,25 do S.UI.dirty=true;S.UI.update() end
  assert(FRAME_COUNT==before)
  assert(S.UI.frame:IsShown());SlashCmdList.SALONADDON();assert(not S.UI.frame:IsShown())`,{full:true});
+check('Sidebar layout fits the viewport and dashboard displays guild data in reusable cards',`
+ UIParent:SetSize(1024,768)
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());local U,G=S.UI,S.Guild
+ assert(G.createEvent('Gildenabend',NOW+3600,'','EVENT'));assert(G.signup(next(G.own().events),'DAMAGER'))
+ U.toggle();local page=U.pages[1]
+ assert(#U.tabs==8 and U.tabs[1].parent==U.sidebar and U.tabs[1].indicator:IsShown())
+ assert(U.tabs[2].point[3]<U.tabs[1].point[3] and U.pages[1].point[2]>U.sidebar:GetWidth())
+ assert(U.frame:GetWidth()*U.frame.scale<UIParent:GetWidth() and U.frame:GetHeight()*U.frame.scale<UIParent:GetHeight())
+ assert(page.homeName:GetText()==S.me and page.metrics[1]:GetText()=='1' and page.metrics[2]:GetText()=='1')
+ assert(page.professionRows[1]:IsShown() and page.professionRows[1].label:GetText()=='Schmiedekunst')
+ assert(page.homeEvents:GetText():find('Gildenabend',1,true))
+ U.tabs[6].scripts.OnClick(U.tabs[6]);assert(U.tab==6 and U.pageTitle:GetText()=='Kalender' and U.tabs[6].indicator:IsShown() and not U.tabs[1].indicator:IsShown())
+ `,{full:true});
 check('UI shows workshop, orders and guild member states',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();S.UI.toggle()
  S.UI.select(2);S.UI.pages[2].selected=100;S.UI.dirty=true;S.UI.update()
@@ -626,11 +639,17 @@ check('Dungeon and raid events share the calendar, edits retain signups',`
  S.UI.openEventEditor(nil,S.Model.events(G.profiles(),NOW)[1]);assert(S.UI.deleteEventButton:IsShown())
  S.UI.openEventEditor({year=2027,month=1,day=15});assert(not S.UI.deleteEventButton:IsShown())
  assert(G.removeEvent(id));assert(not G.signup(id,'TANK'))`,{full:true});
-check('Calendar tooltips list roles and the invite button targets only confirmed online members',`
+check('Calendar tooltips list roles and character classes and invitations target confirmed online members',`
+ local nativeRoster=GetGuildRosterInfo
+ GetGuildRosterInfo=function(i)
+   local name,rank,index,level,_,zone,note,officer,online=nativeRoster(i)
+   local class=({{'Krieger','WARRIOR'},{'Priester','PRIEST'},{'Magier','MAGE'}})[i]
+   return name,rank,index,level,class[1],zone,note,officer,online,nil,class[2]
+ end
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G=S.Guild
  assert(G.createEvent('Burg Shadowfang',NOW+3600,'Treffpunkt','DUNGEON',33,5))
  local id=next(G.own().events);assert(G.signup(id,'TANK'))
- G.roster['Dora Rose']={rankIndex=1,online=true};G.roster['Eli Rose']={rankIndex=1,online=true}
+ G.roster['Dora Rose']={rankIndex=1,online=true,className='Jäger',classFile='HUNTER'};G.roster['Eli Rose']={rankIndex=1,online=true,className='Druide',classFile='DRUID'}
  local calendars=S.db.guilds[G.key].calendars
  calendars['Bert Rose']={events={},signups={[id]='HEALER'},signupTimes={[id]=NOW+1},sentAt=NOW,revision=1}
  calendars['Dora Rose']={events={},signups={[id]='DAMAGER'},signupTimes={[id]=NOW+2},sentAt=NOW,revision=1}
@@ -645,10 +664,13 @@ check('Calendar tooltips list roles and the invite button targets only confirmed
  local details;local originalSet=page.detail.set
  page.detail.set=function(self,data)details=data;originalSet(self,data)end
  S.UI.dirty=true;S.UI.update()
- assert(details:find('Heiler (1/1): Bert Rose',1,true) and details:find('Reserve',1,true))
+ assert(G.roster['Bert Rose'].classFile=='PRIEST' and G.roster['Bert Rose'].className=='Priester')
+ assert(details:find('Heiler (1/1)',1,true) and details:find('Bert Rose · Priester',1,true) and details:find('Reserve',1,true))
+ assert(details:find('Dora Rose · Jäger',1,true) and details:find('Cara Rose · Magier',1,true) and details:find('ClassIcon_Priest',1,true))
+ assert(details:find('Priester ×1',1,true) and details:find('Jäger ×1',1,true) and details:find('Magier ×1',1,true))
  local dayButton;for _,b in ipairs(page.cells) do if b.day==page.day then dayButton=b end end
  dayButton.scripts.OnEnter(dayButton);local tip=table.concat(tooltipLines,' ')
- assert(tip:find('Burg Shadowfang',1,true) and tip:find('Heiler (1/1): Bert Rose',1,true) and tip:find('Eli Rose',1,true))
+ assert(tip:find('Burg Shadowfang',1,true) and tip:find('Heiler (1/1)',1,true) and tip:find('Bert Rose · Priester',1,true) and tip:find('Eli Rose · Druide',1,true))
  dayButton.scripts.OnLeave(dayButton);assert(not GameTooltip:IsShown())
  page.eventRows[1].scripts.OnEnter(page.eventRows[1]);assert(table.concat(tooltipLines,' '):find('Bert Rose',1,true))
  page.eventRows[1].scripts.OnLeave(page.eventRows[1]);assert(not GameTooltip:IsShown())

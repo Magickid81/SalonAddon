@@ -18,7 +18,7 @@ local function equipmentButton(parent,x,y,definition,onSelect)
             GameTooltip:Show()
         end
     end)
-    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(.30,.29,.26,1);GameTooltip:Hide() end)
+    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(self.selectedRow and gold or w.theme.separator));GameTooltip:Hide() end)
     return b
 end
 
@@ -35,7 +35,7 @@ local function enchantButton(parent,x,y,width,onSelect)
             GameTooltip:Show()
         end
     end)
-    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(.30,.29,.26,1);GameTooltip:Hide() end)
+    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(self.selectedRow and gold or w.theme.separator));GameTooltip:Hide() end)
     return b
 end
 
@@ -87,7 +87,7 @@ function U.updateEnchantments(page)
             line=row.enchantID and row.enchantID>0 and "|cff63d78cVerzaubert|r" or row.enchantID==0 and "Unverzaubert" or "Ausgerüstet"
         end
         b.label:SetText(row.label.."\n"..line)
-        b:SetBackdropBorderColor(unpack(row.slot==page.slot and gold or {.20,.24,.31}))
+        w.rowStyle(b,row.slot==page.slot,false,i%2==0)
         if row.slot==page.slot then item=row end
     end
     if page.lastLink~=(item and item.link) then
@@ -108,7 +108,7 @@ function U.updateEnchantments(page)
             local spell=C.call(C_Spell and C_Spell.GetSpellInfo,row.id)
             b.icon:SetTexture(spell and spell.iconID or "Interface\\Icons\\INV_Enchant_DustDream")
             b.label:SetText(row.name.."\n"..#row.makers.." Verzauberer · "..(row.confirmed and "Geprüft" or "Platzvorschlag"))
-            b:SetBackdropBorderColor(unpack(row.id==page.recipeID and gold or {.20,.24,.31}))
+            w.rowStyle(b,row.id==page.recipeID,false,i%2==0)
         end
     end
     page.count:SetText(#rows.." Rezepte · "..page.recipePage.." / "..maximum)

@@ -1,3 +1,9 @@
+# 1.1.0 – Neue Salon-Oberfläche und Kalenderklassen (lokale Testversion)
+
+- Seitliche Navigation mit Gildenrose, Seitentitel, aktiver Registerkarte und eigener dunkelgrauer Salon-Farbgestaltung. Startseite mit Gildenwappen, beruflichen Fertigkeitsständen, Kennzahlen und kommenden Gildenterminen. Die Fenstergröße passt sich an den verfügbaren Bildschirm an.
+- Einheitliche Gestaltung der Rezeptbäume, Auftragslisten, Verzauberungen und Kalenderfelder mit dezenter Zeilenabsetzung und hervorgehobener Auswahl.
+- Kalender zeigt angemeldete Charaktere mit Klassenname, Klassensymbol und Klassenfarbe sowie die Klassenverteilung der Stammgruppe. Rollen, Reserve, Einladung und Termintooltips bleiben verfügbar.
+
 # 1.0.2 – Bestelloberfläche ohne Testauftrag (lokale Testversion)
 
 - Eigene Rezepte zeigen den Hinweis zur Selbstherstellung und die Materialberechnung. Bestellungen können bei anderen Gildenherstellern ausgelöst werden.

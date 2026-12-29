@@ -1,6 +1,6 @@
 # Salon Addon
 
-Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 1.0.1 wurde als Release zu CurseForge hochgeladen. Version 1.0.2 ist der lokale Teststand mit bereinigter Bestelloberfläche. Der Stand der Spielabnahme steht in [docs/ABNAHME-1.0.md](docs/ABNAHME-1.0.md). Quellcode: https://github.com/Magickid81/SalonAddon
+Eigenständiges deutschsprachiges Gilden-Addon für **WoW Forever**, Interface 16001, für **Salon der Schwarzen Rose**. Version 1.0.2 wurde als Release zu CurseForge hochgeladen. Version 1.1.0 ist der lokale Teststand mit Seitennavigation, Gildendashboard und Klassenübersicht im Kalender. Der Stand der Spielabnahme steht in [docs/ABNAHME-1.0.md](docs/ABNAHME-1.0.md). Quellcode: https://github.com/Magickid81/SalonAddon
 
 ## Bedienung
 
@@ -89,7 +89,7 @@ npm test
 npm run build
 ```
 
-65 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, die Materialansicht für eigene Rezepte, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, deutsche Verzauberungstexte, Skillbedarf, Rangkontrollen, fehlerhafte und unterbrochene Übertragungen, faire Verteilung von Handwerksdaten, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
+66 automatisierte Lua-/Oberflächen-/Protokollprüfungen in Fengari bestehen. Sie prüfen insbesondere die Seitennavigation und das Dashboard auf Größenanpassung und Wiederverwendung der UI-Elemente, die Kalenderklassen und Rollen, den vollständigen Bestellablauf mit zwei getrennten simulierten Spielern, die Materialansicht für eigene Rezepte, den eigenen Rezeptstatus, mehrstellige Eingaben mit erhaltenem Fokus, Materialmengen, Itemtooltips, deutsche Verzauberungstexte, Skillbedarf, Rangkontrollen, fehlerhafte und unterbrochene Übertragungen, faire Verteilung von Handwerksdaten, Gildenwechsel und die Abwesenheit sichtbarer Chat-/Gildenbank-Aufrufe. Die Prüfung umfasst eine nachgebildete Umgebung. Das ZIP wird beim Bau nochmals auf Struktur, Dateien und Texturformat geprüft.
 
 `scripts/Convert-Logo.ps1` konvertiert das vom Nutzer bereitgestellte Original in die WoW-Textur und ein quadratisches CurseForge-Icon. Das Motiv wird nicht neu gestaltet. Anschließend erzeugt `python scripts/build_minimap_icon.py` separate BLP-Texturen für Fensterkopf und den 28 × 28 großen Minimap-Knopf. Es ist nur ein Entwicklungswerkzeug, kein Programm für Mitglieder.
 

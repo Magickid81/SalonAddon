@@ -2,19 +2,25 @@ local _, S = ...
 local M,C,G=S.Model,S.Client,S.Guild
 local U={pages={},tab=1,dirty=true}
 S.UI=U
-local gold={.88,.70,.34};local muted={.65,.71,.80};local white={.93,.94,.97}
+local gold={.93,.77,.53};local muted={.66,.68,.74};local white={.94,.94,.96}
+local theme={sidebar={.112,.113,.145,1},surface={.155,.157,.19,1},button={.18,.18,.22,1},
+    row={.115,.116,.147,1},alternate={.135,.136,.168,1},branch={.18,.162,.205,1},
+    selected={.27,.19,.235,1},border={.29,.29,.34,1},separator={.205,.207,.245,1},track={.21,.21,.25,1}}
+local windowWidth,windowHeight=1260,690
+local pageLeft,pageTop=228,100
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
 local roseIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseHeader.blp"
 local minimapIcon="Interface\\AddOns\\SalonAddon\\Media\\RoseMinimap.blp"
 local labels={"Start","Berufe & Material","Aufträge","Gildenrezepte","Verzauberungen","Kalender","Admin","Einstellungen"}
+local navIcons={"INV_Misc_Book_09","Trade_BlackSmithing","INV_Misc_Note_06","INV_Scroll_03","INV_Enchant_DustDream","INV_Misc_PocketWatch_01","INV_Misc_Tournaments_banner_Human","INV_Misc_Gear_01"}
 local roleNames={TANK="Tank",HEALER="Heiler",DAMAGER="Schaden"}
 local function paint(frame,r,g,b,a)
     frame:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
-    frame:SetBackdropColor(r,g,b,a or 1);frame:SetBackdropBorderColor(.30,.29,.26,1)
+    frame:SetBackdropColor(r,g,b,a or 1);frame:SetBackdropBorderColor(unpack(theme.border))
 end
 local function panel(parent,x,y,w,h)
     local f=CreateFrame("Frame",nil,parent,"BackdropTemplate")
-    f:SetPoint("TOPLEFT",x,-y);f:SetSize(w,h);paint(f,.035,.055,.09)
+    f:SetPoint("TOPLEFT",x,-y);f:SetSize(w,h);paint(f,unpack(theme.surface))
     return f
 end
 local function text(parent,x,y,w,h,value,color,size)
@@ -26,12 +32,17 @@ local function text(parent,x,y,w,h,value,color,size)
 end
 local function button(parent,x,y,w,h,label,callback)
     local b=CreateFrame("Button",nil,parent,"BackdropTemplate")
-    b:SetPoint("TOPLEFT",x,-y);b:SetSize(w,h);paint(b,.07,.11,.18)
-    b.label=text(b,8,7,w-16,h-10,label,gold,13);b.label:SetJustifyH("CENTER")
+    b:SetPoint("TOPLEFT",x,-y);b:SetSize(w,h);paint(b,unpack(theme.button))
+    b.label=text(b,8,7,w-16,h-10,label,white,13);b.label:SetJustifyH("CENTER")
     b:SetScript("OnClick",callback)
     b:SetScript("OnEnter",function(self) self:SetBackdropBorderColor(unpack(gold)) end)
-    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(.30,.29,.26,1) end)
+    b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(self.selectedRow and gold or theme.border)) end)
     return b
+end
+local function rowStyle(b,selected,branch,alternate)
+    b.selectedRow=selected==true
+    b:SetBackdropColor(unpack(selected and theme.selected or branch and theme.branch or alternate and theme.alternate or theme.row))
+    b:SetBackdropBorderColor(unpack(selected and gold or theme.separator))
 end
 local function edit(parent,x,y,w,placeholder,max)
     local f=CreateFrame("EditBox",nil,parent,"InputBoxTemplate")
@@ -57,7 +68,7 @@ local function dropdown(parent,x,y,w,onSelect)
         self.menu:SetShown(not self.menu:IsShown())
     end)
     b.menu=CreateFrame("Frame",nil,b,"BackdropTemplate");b.menu:SetPoint("TOPLEFT",b,"BOTTOMLEFT",0,-2)
-    b.menu:SetSize(w,30);paint(b.menu,.04,.06,.10);b.menu:SetFrameStrata("DIALOG");b.menu:Hide()
+    b.menu:SetSize(w,30);paint(b.menu,unpack(theme.surface));b.menu:SetFrameStrata("DIALOG");b.menu:Hide()
     b.menu:SetClampedToScreen(true)
     b.options={}
     for i=1,16 do
@@ -88,7 +99,7 @@ local function stamp(value)
     return value and value>0 and date("%d.%m.%Y %H:%M",value) or "noch nicht erfasst"
 end
 local function colored(value,color) return "|c"..color..value.."|r" end
-U.widgets={paint=paint,panel=panel,text=text,button=button,edit=edit,tooltip=tooltip,scrollText=scrollText,gold=gold,muted=muted,white=white}
+U.widgets={paint=paint,panel=panel,text=text,button=button,edit=edit,tooltip=tooltip,scrollText=scrollText,gold=gold,muted=muted,white=white,theme=theme,rowStyle=rowStyle}
 local function chosen(page)
     for _,recipe in ipairs(page.filtered or {}) do if recipe.id==page.selected then return recipe end end
 end
@@ -101,31 +112,111 @@ function U.select(index)
     end
     U.tab=index
     for i,page in ipairs(U.pages) do page:SetShown(i==index) end
-    for i,b in ipairs(U.tabs) do b:SetBackdropBorderColor(unpack(i==index and gold or {.30,.29,.26})) end
+    for i,b in ipairs(U.tabs) do
+        local selected=i==index
+        b.selectedRow=selected;b:SetBackdropColor(unpack(selected and theme.selected or theme.sidebar))
+        b:SetBackdropBorderColor(unpack(selected and gold or theme.sidebar));b.label:SetTextColor(unpack(selected and gold or white))
+        b.indicator:SetShown(selected)
+    end
+    U.pageTitle:SetText(labels[index])
     for _,page in ipairs(U.pages) do
         if page.memberFilter then page.memberFilter.menu:Hide() end
     end
     U.dirty=true;U.update()
 end
 
+local professionIcons={[164]="Trade_BlackSmithing",[165]="INV_Misc_ArmorKit_17",[171]="Trade_Alchemy",[182]="Trade_Herbalism",
+    [185]="INV_Misc_Food_15",[186]="Trade_Mining",[197]="Trade_Tailoring",[202]="Trade_Engineering",[333]="Trade_Engraving",
+    [356]="Trade_Fishing",[393]="INV_Misc_Pelt_Wolf_01",[129]="Spell_Holy_SealOfSacrifice"}
+
 local function home(page)
-    image(page,42,45,210,227)
-    text(page,294,42,650,40,"Salon der Schwarzen Rose",gold,26)
-    text(page,294,96,650,66,"Gemeinsam wissen, wer was kann.\nRezepte teilen, Materialien planen und Gildenabende verabreden.",white,16)
-    local cards={{"Berufe & Material","Rezepte, Materialgesuche und Hersteller finden",2},
-        {"Gildenrezepte","Wer kennt es? Wem fehlt es noch?",4},
-        {"Aufträge","Bestellungen und Herstellung verfolgen",3},
-        {"Termine & Kalender","Dungeons, Raids und Events gemeinsam planen",6}}
+    local crest=panel(page,8,2,298,526)
+    image(crest,49,22,200,217,logo)
+    page.homeName=text(crest,20,255,258,34,"",white,21)
+    page.homeGuild=text(crest,20,294,258,45,"",gold,15)
+    page.homeClass=text(crest,20,344,258,25,"",muted,13)
+    page.homeSync=text(crest,20,382,258,42,"",muted,13)
+    button(crest,18,437,262,34,"Gildendaten abgleichen",function() G.request() end)
+    button(crest,18,479,262,32,"Meine Verzauberungen",function() U.select(5) end)
+
+    page.metrics={}
+    local cards={{"Erfasste Berufe",2,"Trade_BlackSmithing"},{"Bekannte Rezepte",4,"INV_Scroll_03"},
+        {"Gildenprofile",4,"INV_Misc_Book_09"},{"Offene Aufträge",3,"INV_Misc_Note_06"}}
     for i,card in ipairs(cards) do
-        local x=294+((i-1)%2)*355;local y=192+math.floor((i-1)/2)*112
-        local b=button(page,x,y,335,96,card[1],function() U.select(card[3]) end)
-        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",14,-15);b.label:SetSize(307,24);b.label:SetJustifyH("LEFT")
-        text(b,14,44,307,42,card[2],muted,13)
+        local b=button(page,320+((i-1)%2)*344,2+math.floor((i-1)/2)*82,336,72,"",function() U.select(card[2]) end)
+        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",66,-12);b.label:SetSize(254,20);b.label:SetJustifyH("LEFT")
+        b.label:SetText(card[1]);b.label:SetTextColor(unpack(muted))
+        image(b,16,16,38,38,"Interface\\Icons\\"..card[3])
+        page.metrics[i]=text(b,66,34,254,30,"",white,22)
     end
-    local enchant=button(page,42,290,210,82,"Verzauberungen",function() U.select(5) end)
-    enchant.label:ClearAllPoints();enchant.label:SetPoint("TOPLEFT",12,-12);enchant.label:SetSize(186,24);enchant.label:SetJustifyH("LEFT")
-    text(enchant,12,39,186,38,"Eigene Ausrüstung und Gildenverzauberer",muted,12)
-    page.summary=text(page,42,444,946,90,"",muted,13)
+    local professions=panel(page,320,166,680,188)
+    text(professions,16,12,510,24,"Deine Berufe",gold,17)
+    button(professions,535,7,130,28,"Berufe öffnen",function() U.select(2) end)
+    page.professionRows={}
+    for i=1,6 do
+        local x=16+((i-1)%2)*330;local y=48+math.floor((i-1)/2)*41
+        local slot=CreateFrame("Frame",nil,professions);slot:SetPoint("TOPLEFT",x,-y);slot:SetSize(322,39)
+        slot.icon=image(slot,0,2,26,26,"Interface\\Icons\\INV_Misc_QuestionMark")
+        slot.label=text(slot,35,0,208,19,"",white,13)
+        slot.rank=text(slot,241,0,75,19,"",muted,12);slot.rank:SetJustifyH("RIGHT")
+        local track=image(slot,35,23,280,5,"Interface\\Buttons\\WHITE8X8");track:SetVertexColor(unpack(theme.track))
+        slot.fill=image(slot,35,23,1,5,"Interface\\Buttons\\WHITE8X8");slot.fill:SetVertexColor(unpack(gold))
+        page.professionRows[i]=slot
+    end
+    page.professionEmpty=text(professions,16,58,640,65,"Öffne deine Berufe, um Rezepte und Fertigkeitsstand zu erfassen.",muted,14)
+    local schedule=panel(page,320,366,680,162)
+    text(schedule,16,12,510,24,"Nächste Gildentermine",gold,17)
+    button(schedule,535,7,130,28,"Kalender öffnen",function() U.select(6) end)
+    page.homeEvents=text(schedule,16,45,644,100,"",white,14)
+end
+
+local function updateHome(page)
+    local professions={};local known=0
+    for id,p in pairs(S.character.professions or {}) do
+        professions[#professions+1]={id=id,name=p.name,rank=p.rank,maximum=p.maximum}
+        for _,r in pairs(p.recipes or {}) do if r.learned then known=known+1 end end
+    end
+    table.sort(professions,function(a,b)return a.name<b.name end)
+    local profiles=G.profiles();local peers=0;for name in pairs(profiles) do if name~=S.me then peers=peers+1 end end
+    local orders=0
+    if S.Access.canReadTab(3) then
+        for _,order in ipairs(S.Workshop.orders()) do
+            if order.state~="RECEIVED" and order.state~="CANCELLED" and order.state~="DECLINED" then orders=orders+1 end
+        end
+    end
+    local values={#professions,known,S.Access.canReadTab(4) and peers or "–",S.Access.canReadTab(3) and orders or "–"}
+    for i,widget in ipairs(page.metrics) do widget:SetText(tostring(values[i])) end
+    page.homeName:SetText(S.me or "")
+    page.homeGuild:SetText(G.guildName or "Keine Gilde")
+    local member=G.roster[S.me]
+    local level=member and member.level or C.call(UnitLevel,"player")
+    local class=member and member.className or C.call(UnitClass,"player")
+    if issecretvalue and issecretvalue(level) then level=nil end
+    if issecretvalue and issecretvalue(class) then class=nil end
+    page.homeClass:SetText((type(level)=="number" and "Stufe "..level.." · " or "")..(type(class)=="string" and class or "WoW Forever"))
+    page.homeSync:SetText(S.db.settings.share and "Gildendatenaustausch aktiv" or "Gildendatenaustausch pausiert")
+    page.professionEmpty:SetShown(#professions==0)
+    for i,row in ipairs(page.professionRows) do
+        local p=professions[i];row:SetShown(p~=nil)
+        if p then
+            row.icon:SetTexture("Interface\\Icons\\"..(professionIcons[p.id] or "INV_Misc_Book_09"))
+            row.label:SetText(p.name);row.rank:SetText(tostring(p.rank or 0).." / "..tostring(p.maximum or 0))
+            local fraction=type(p.maximum)=="number" and p.maximum>0 and math.max(0,math.min(1,(p.rank or 0)/p.maximum)) or 0
+            row.fill:SetShown(fraction>0);row.fill:SetWidth(math.max(1,280*fraction))
+        end
+    end
+    local lines={}
+    if S.Access.canReadTab(6) then
+        local now=time()
+        for _,event in ipairs(M.events(profiles,now)) do
+            if event.startAt>=now then
+                lines[#lines+1]=date("%d.%m. %H:%M",event.startAt).."   "..event.title.." · "..event.mainCount.." angemeldet"
+                if #lines>=3 then break end
+            end
+        end
+        if #lines==0 then lines[1]="Keine kommenden Termine eingetragen." end
+    else lines[1]="Dein Gildenrang hat keinen Kalenderzugriff." end
+    page.homeEvents:SetText(table.concat(lines,"\n\n"))
 end
 
 local function recipePage(page)
@@ -237,15 +328,20 @@ end
 function U.style()
     if not U.frame then return end
     local value=S.db.settings.brightness
-    paint(U.frame,value,value+.018,value+.045,.98)
+    local base=.075+value*.65
+    paint(U.frame,base,base+.005,base+.025,.99)
+end
+
+local function fitWindow(frame)
+    local scale=math.min(1,(UIParent:GetWidth()-30)/windowWidth,(UIParent:GetHeight()-30)/windowHeight)
+    frame:SetScale(math.max(.1,scale))
 end
 
 function U.create()
     if U.frame then return end
     local f=CreateFrame("Frame","SalonAddonFrame",UIParent,"BackdropTemplate")
-    U.frame=f;f:SetSize(1060,730);f:SetFrameStrata("HIGH");f:SetClampedToScreen(true)
-    local scale=math.min(1,(UIParent:GetWidth()-30)/1060,(UIParent:GetHeight()-30)/730)
-    f:SetScale(scale);f:SetMovable(true);f:EnableMouse(true);f:RegisterForDrag("LeftButton")
+    U.frame=f;f:SetSize(windowWidth,windowHeight);f:SetFrameStrata("HIGH");f:SetClampedToScreen(true)
+    fitWindow(f);f:SetMovable(true);f:EnableMouse(true);f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart",function(self) self:StartMoving() end)
     f:SetScript("OnDragStop",function(self)
         self:StopMovingOrSizing()
@@ -254,20 +350,28 @@ function U.create()
     end)
     local pos=S.db.settings.position
     if pos then f:SetPoint(pos.point,UIParent,pos.relative,pos.x,pos.y) else f:SetPoint("CENTER") end
-    image(f,20,10,72,72,roseIcon)
-    text(f,108,17,520,34,"SALON ADDON",gold,24)
-    U.guildLabel=text(f,108,52,800,24,"",muted,12)
-    button(f,1007,16,30,30,"X",function() f:Hide() end)
+    U.sidebar=panel(f,8,8,206,674);U.sidebar:SetBackdropColor(unpack(theme.sidebar))
+    image(U.sidebar,12,17,44,44,roseIcon)
+    text(U.sidebar,65,21,130,22,"Salon Addon",gold,17)
+    text(U.sidebar,65,46,130,35,"Schwarze Rose",muted,12)
+    U.pageTitle=text(f,pageLeft+8,15,820,38,"Start",white,26)
+    U.guildLabel=text(f,pageLeft+8,57,970,25,"",muted,13)
+    button(f,windowWidth-43,14,30,30,"X",function() f:Hide() end)
+    U.sidebarName=text(U.sidebar,15,612,177,25,"",white,13)
+    U.sidebarVersion=text(U.sidebar,15,638,177,19,"WoW Forever · v"..S.version,muted,11)
     U.tabs={}
-    local widths={78,186,117,155,160,110,85,125};local x=20
     for i,label in ipairs(labels) do
-        U.tabs[i]=button(f,x,94,widths[i]-6,36,label,function() U.select(i) end);x=x+widths[i]
-        local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",20,-148);page:SetSize(1020,540);page:Hide();U.pages[i]=page
+        local b=button(U.sidebar,10,102+(i-1)*52,186,46,label,function() U.select(i) end)
+        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",43,-14);b.label:SetSize(138,24);b.label:SetJustifyH("LEFT")
+        image(b,12,12,23,23,"Interface\\Icons\\"..navIcons[i])
+        b.indicator=image(b,0,9,3,28,"Interface\\Buttons\\WHITE8X8");b.indicator:SetVertexColor(unpack(gold))
+        U.tabs[i]=b
+        local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",pageLeft,-pageTop);page:SetSize(1020,540);page:Hide();U.pages[i]=page
     end
     home(U.pages[1]);U.workshopPage(U.pages[2]);U.ordersPage(U.pages[3])
     recipePage(U.pages[4]);U.enchantmentPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
-    U.statusLabel=text(f,24,701,1010,23,"",muted,12)
-    f:SetScript("OnShow",function() U.dirty=true;if S.ready then S.windowOpened() end end)
+    U.statusLabel=text(f,pageLeft+8,658,1010,23,"",muted,12)
+    f:SetScript("OnShow",function() fitWindow(f);U.dirty=true;if S.ready then S.windowOpened() end end)
     f:SetScript("OnHide",function()
         S.Workshop.invalidateCrafts()
         if U.editor then U.editor:Hide() end
@@ -389,13 +493,11 @@ function U.update()
     U.dirty=false
     if not S.Access.canReadTab(U.tab) then U.select(1);return end
     U.guildLabel:SetText((G.guildName or "Keine Gilde").." · "..S.me.." · WoW Forever")
+    U.sidebarName:SetText(S.me or "")
     U.statusLabel:SetText(S.notice or "Öffne deine Berufe, damit die Gilde deinen Rezeptstand erhält.")
     local page=U.pages[U.tab]
     if U.tab==1 then
-        local count,known=0,0
-        for _,p in pairs(S.character.professions) do count=count+1;for _,r in pairs(p.recipes) do if r.learned then known=known+1 end end end
-        local peers=0;for name in pairs(G.profiles()) do if name~=S.me then peers=peers+1 end end
-        page.summary:SetText(count.." erfasste Berufe · "..known.." bekannte Rezepte · Daten von "..peers.." weiteren Gildencharakteren\n\nAlle Informationen bleiben im Addonfenster. Zum ersten Abgleich die eigenen Berufe öffnen und im Reiter Gildenrezepte „Gildendaten abfragen“ wählen.")
+        updateHome(page)
     elseif U.tab==2 then U.updateWorkshop(page)
     elseif U.tab==3 then U.updateOrders(page)
     elseif U.tab==4 then
@@ -412,7 +514,7 @@ function U.update()
 end
 
 local monthNames={"Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"}
-local normalBorder={.30,.29,.26}
+local normalBorder=theme.border
 local function dayKey(day) return day.year*10000+day.month*100+day.day end
 local function dateBounds()
     local now=time()
@@ -502,7 +604,7 @@ end
 local function createEventEditor()
     local f=CreateFrame("Frame",nil,U.frame,"BackdropTemplate")
     f:Hide();f:SetSize(830,490);f:SetPoint("CENTER");f:SetFrameStrata("DIALOG");f:EnableMouse(true)
-    paint(f,.045,.065,.105)
+    paint(f,unpack(theme.surface))
     f.heading=text(f,24,16,550,30,"Termin anlegen",gold,20)
     text(f,24,57,340,20,"Terminart",muted,12)
     f.kindButtons={}
@@ -611,23 +713,48 @@ function U.openEventEditor(day,event)
 end
 
 local calendarRoles={"TANK","HEALER","DAMAGER"}
+local classes={WARRIOR={"Krieger","Warrior","ffc79c6e"},PALADIN={"Paladin","Paladin","fff58cba"},HUNTER={"Jäger","Hunter","ffabd473"},
+    ROGUE={"Schurke","Rogue","fffff569"},PRIEST={"Priester","Priest","ffffffff"},SHAMAN={"Schamane","Shaman","ff65a6ff"},MAGE={"Magier","Mage","ff69ccf0"},
+    WARLOCK={"Hexenmeister","Warlock","ffa294df"},DRUID={"Druide","Druid","ffff9b47"},DEATHKNIGHT={"Todesritter","DeathKnight","ffff6b83"},
+    MONK={"Mönch","Monk","ff00ff96"},DEMONHUNTER={"Dämonenjäger","DemonHunter","ffc681e3"},EVOKER={"Rufer","Evoker","ff69bda9"}}
+local function participantClass(name)
+    local member=G.roster[name]
+    if not member then return nil end
+    local class=classes[type(member.classFile)=="string" and member.classFile:upper() or ""]
+    if not class and member.className then
+        for _,definition in pairs(classes) do
+            if member.className==definition[1] or member.className==definition[2] then class=definition;break end
+        end
+    end
+    return class
+end
+local function participantLine(signup)
+    local class=participantClass(signup.name)
+    if not class then return signup.name.." · Klasse unbekannt" end
+    return "|TInterface\\Icons\\ClassIcon_"..class[2]..":16:16|t "..colored(signup.name.." · "..class[1],class[3])
+end
 local function calendarEventLines(event)
     local lines={event.title,M.kinds[event.kind].." · "..stamp(event.startAt),"Ersteller: "..event.owner}
     if event.capacity then
         lines[#lines+1]=event.mainCount.."/"..event.capacity.." Plätze · "..event.reserveCount.."/"..event.reserveLimit.." Reserve"
     else lines[#lines+1]=event.mainCount.." angemeldet" end
     local limits=event.kind=="DUNGEON" and event.capacity==5 and {TANK=1,HEALER=1,DAMAGER=3}
-    local names={TANK={},HEALER={},DAMAGER={}};local reserve,overflow={},{}
+    local names={TANK={},HEALER={},DAMAGER={}};local reserve,overflow={},{};local classCounts={}
     for _,signup in ipairs(event.signups) do
         if signup.status=="main" then
-            local group=names[signup.role];group[#group+1]=signup.name
-        elseif signup.status=="reserve" then reserve[#reserve+1]=roleNames[signup.role].." · "..signup.name
-        elseif signup.status=="overflow" then overflow[#overflow+1]=roleNames[signup.role].." · "..signup.name end
+            local group=names[signup.role];group[#group+1]=participantLine(signup)
+            local class=participantClass(signup.name);local label=class and class[1] or "Unbekannt"
+            classCounts[label]=(classCounts[label] or 0)+1
+        elseif signup.status=="reserve" then reserve[#reserve+1]=roleNames[signup.role].." · "..participantLine(signup)
+        elseif signup.status=="overflow" then overflow[#overflow+1]=roleNames[signup.role].." · "..participantLine(signup) end
     end
+    local summary={};for class,count in pairs(classCounts) do summary[#summary+1]=class.." ×"..count end;table.sort(summary)
+    if #summary>0 then lines[#lines+1]="Klassen · "..table.concat(summary," · ") end
     for _,role in ipairs(calendarRoles) do
         local group=names[role]
         local count=tostring(#group)..(limits and "/"..limits[role] or "")
-        lines[#lines+1]=roleNames[role].." ("..count.."): "..(#group>0 and table.concat(group,", ") or "frei")
+        lines[#lines+1]=roleNames[role].." ("..count..")"..(#group==0 and " · frei" or "")
+        for _,participant in ipairs(group) do lines[#lines+1]=participant end
     end
     if #reserve>0 then
         lines[#lines+1]="Reserve:"
@@ -664,16 +791,16 @@ function U.calendarPage(page)
         page.day=1;page.selected=nil;page.eventPage=1;U.dirty=true
     end
     button(page,8,7,44,32,"<",function() moveMonth(-1) end)
-    page.heading=text(page,70,12,365,30,"",gold,22)
-    button(page,446,7,100,32,"Heute",function()
+    page.heading=text(page,70,12,318,30,"",gold,22)
+    button(page,396,7,100,32,"Heute",function()
         local now=date("*t",time());page.year=now.year;page.month=now.month;page.day=now.day
         page.selected=nil;page.eventPage=1;U.dirty=true
     end)
-    button(page,564,7,44,32,">",function() moveMonth(1) end)
-    for i,day in ipairs({"Mo","Di","Mi","Do","Fr","Sa","So"}) do text(page,15+(i-1)*87,57,79,22,day,muted,13) end
+    button(page,514,7,44,32,">",function() moveMonth(1) end)
+    for i,day in ipairs({"Mo","Di","Mi","Do","Fr","Sa","So"}) do text(page,15+(i-1)*79,57,73,22,day,muted,13) end
     page.cells={}
     for i=1,42 do
-        local b=button(page,8+((i-1)%7)*87,87+math.floor((i-1)/7)*66,84,63,"",function(self)
+        local b=button(page,8+((i-1)%7)*79,87+math.floor((i-1)/7)*66,76,63,"",function(self)
             if self.day then page.day=self.day;page.selected=nil;page.eventPage=1;U.dirty=true end
         end)
         b.label:SetJustifyH("LEFT");b.label:SetJustifyV("TOP");b.label:SetFont(STANDARD_TEXT_FONT,12)
@@ -681,27 +808,27 @@ function U.calendarPage(page)
             self:SetBackdropBorderColor(unpack(gold));calendarTooltip(self,self.events)
         end)
         b:SetScript("OnLeave",function(self)
-            self:SetBackdropBorderColor(unpack(self.day==page.day and gold or {.20,.24,.31}));GameTooltip:Hide()
+            self:SetBackdropBorderColor(unpack(self.day==page.day and gold or theme.separator));GameTooltip:Hide()
         end)
         page.cells[i]=b
     end
-    text(page,8,501,600,35,"Dungeon · Raid · Event  |  Alle Zeiten sind lokale PC-Zeit.\nTermine bleiben bis 24 Stunden nach Beginn sichtbar.",muted,12)
-    page.dayHeading=text(page,646,10,354,30,"",gold,18)
+    text(page,8,501,550,35,"Dungeon · Raid · Event  |  Alle Zeiten sind lokale PC-Zeit.\nTermine bleiben bis 24 Stunden nach Beginn sichtbar.",muted,12)
+    page.dayHeading=text(page,578,10,418,30,"",gold,18)
     page.eventRows={}
     for i=1,3 do
-        local b=button(page,646,55+(i-1)*38,350,35,"",function(self) page.selected=self.event.id;U.dirty=true end)
-        b.label:SetJustifyH("LEFT")
+        local b=button(page,578,44+(i-1)*29,418,27,"",function(self) page.selected=self.event.id;U.dirty=true end)
+        b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",8,-4);b.label:SetSize(402,22);b.label:SetJustifyH("LEFT")
         b:SetScript("OnEnter",function(self)
             self:SetBackdropBorderColor(unpack(gold));if self.event then calendarTooltip(self,{self.event}) end
         end)
         b:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(normalBorder));GameTooltip:Hide() end)
         page.eventRows[i]=b
     end
-    button(page,646,178,42,28,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
-    page.eventCount=text(page,706,186,230,22,"",muted,12)
-    button(page,954,178,42,28,">",function() page.eventPage=page.eventPage+1;U.dirty=true end)
-    page.detail=scrollText(page,646,222,330,188)
-    page.invite=button(page,646,417,350,28,"Teilnehmer einladen",function()
+    button(page,578,137,42,27,"<",function() page.eventPage=math.max(1,page.eventPage-1);U.dirty=true end)
+    page.eventCount=text(page,638,144,280,22,"",muted,12)
+    button(page,954,137,42,27,">",function() page.eventPage=page.eventPage+1;U.dirty=true end)
+    page.detail=scrollText(page,578,177,408,233)
+    page.invite=button(page,578,417,418,28,"Teilnehmer einladen",function()
         local _,notice=G.inviteEvent(page.selected);S.status(notice)
     end)
     page.invite:SetScript("OnEnter",function(self)
@@ -710,17 +837,17 @@ function U.calendarPage(page)
     end)
     page.invite:SetScript("OnLeave",function(self) self:SetBackdropBorderColor(unpack(normalBorder));GameTooltip:Hide() end)
     for i,role in ipairs(calendarRoles) do
-        button(page,646+(i-1)*119,450,112,30,roleNames[role],function()
+        button(page,578+(i-1)*142,450,134,30,roleNames[role],function()
             local _,notice=G.signup(page.selected,role);S.status(notice)
         end)
     end
-    page.new=button(page,646,492,112,30,"Neu",function()
+    page.new=button(page,578,492,134,30,"Neu",function()
         U.openEventEditor({year=page.year,month=page.month,day=page.day})
     end)
-    page.edit=button(page,765,492,112,30,"Bearbeiten",function()
+    page.edit=button(page,720,492,134,30,"Bearbeiten",function()
         if page.selectedEvent and page.selectedEvent.owner==S.me then U.openEventEditor(nil,page.selectedEvent) end
     end)
-    button(page,884,492,112,30,"Abmelden",function() local _,notice=G.signup(page.selected,nil);S.status(notice) end)
+    button(page,862,492,134,30,"Abmelden",function() local _,notice=G.signup(page.selected,nil);S.status(notice) end)
 end
 
 local function calendarSymbol(event,size)
@@ -753,7 +880,7 @@ function U.updateCalendar(page)
                 label=label.."\n"..count.." Termin"..(count==1 and "" or "e").."\n"..table.concat(symbols," ")
             end
             b.label:SetText(label)
-            b:SetBackdropBorderColor(unpack(day==page.day and gold or {.20,.24,.31}))
+            rowStyle(b,day==page.day,false,i%2==0)
         end
     end
     page.eventPage=math.min(page.eventPage,math.max(1,math.ceil(#dayEvents/3)))
@@ -769,6 +896,7 @@ function U.updateCalendar(page)
         local event=dayEvents[(page.eventPage-1)*3+i];b.event=event;b:SetShown(event~=nil)
         if event then
             b.label:SetText(calendarSymbol(event,18).."  "..date("%H:%M",event.startAt).." · "..event.title)
+            rowStyle(b,event.id==page.selected,false,i%2==0)
         end
     end
     if not selected then

@@ -82,7 +82,7 @@ function U.createRecipeTree(parent,x,y,width,height,number,onSelect)
             end
         end)
         b:SetScript("OnLeave",function(self)
-            self:SetBackdropBorderColor(.30,.29,.26,1);GameTooltip:Hide()
+            self:SetBackdropBorderColor(unpack(self.selectedRow and gold or w.theme.separator));GameTooltip:Hide()
         end)
         b.itemIcon:EnableMouseWheel(true)
         b.itemIcon:SetScript("OnMouseWheel",function(_,delta) move(-delta*3) end)
@@ -144,8 +144,7 @@ function U.createRecipeTree(parent,x,y,width,height,number,onSelect)
                     b.label:SetPoint("TOPLEFT",10+indent,-8);b.label:SetSize(width-20-indent,rowHeight-9)
                     b.label:SetTextColor(unpack(gold))
                     b.label:SetText((node.expanded and "−  " or "+  ")..node.label.." ("..node.count..")")
-                    b:SetBackdropColor(.08,.13,.22,1)
-                    b:SetBackdropBorderColor(.30,.29,.26,1)
+                    w.rowStyle(b,false,true,i%2==0)
                 else
                     local itemID=node.data.output or node.data.itemID
                     U.setItem(b,itemID)
@@ -153,8 +152,7 @@ function U.createRecipeTree(parent,x,y,width,height,number,onSelect)
                     local left=12+indent+(itemID and 32 or 14)
                     b.label:SetPoint("TOPLEFT",left,-5);b.label:SetSize(width-left-8,rowHeight-6)
                     b.label:SetTextColor(unpack(white));b.label:SetText(label(node.data))
-                    b:SetBackdropColor(.035,.06,.10,1)
-                    b:SetBackdropBorderColor(unpack(key(node.data)==selected and gold or {.20,.24,.31}))
+                    w.rowStyle(b,key(node.data)==selected,false,i%2==0)
                 end
             end
         end

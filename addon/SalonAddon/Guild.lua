@@ -28,19 +28,26 @@ function G.context()
     if showOffline==false then C.call(SetGuildRosterShowOffline,true) end
     local count=C.call(GetNumGuildMembers) or 0
     for i=1,count do
-        local name,rankName,rankIndex,level,_,_,_,_,online=C.call(GetGuildRosterInfo,i)
+        local name,rankName,rankIndex,level,className,_,_,_,online,_,classFile=C.call(GetGuildRosterInfo,i)
+        if issecretvalue and issecretvalue(className) then className=nil end
+        if issecretvalue and issecretvalue(classFile) then classFile=nil end
         name=M.character(name,S.realm)
         if name then
             local years,months,days,hours=C.call(GetGuildRosterLastOnline,i)
             local age=type(years)=="number" and type(months)=="number" and type(days)=="number" and type(hours)=="number"
                 and (years*365+months*30.5+days+hours/24) or nil
             G.roster[name]={online=online==true or online==1,level=level,rankName=rankName,rankIndex=rankIndex,
+                className=type(className)=="string" and M.clean(className,40) or nil,
+                classFile=type(classFile)=="string" and M.clean(classFile,24) or nil,
                 offlineDays=age,lastOnline=age and string.format("%d J · %d M · %d T · %d Std",years,months,days,hours) or nil}
         end
     end
     if key and not G.roster[S.me] then
         local _,rankName,rankIndex=C.call(GetGuildInfo,"player")
-        G.roster[S.me]={online=true,rankName=rankName,rankIndex=rankIndex}
+        local className,classFile=C.call(UnitClass,"player")
+        if issecretvalue and issecretvalue(className) then className=nil end
+        if issecretvalue and issecretvalue(classFile) then classFile=nil end
+        G.roster[S.me]={online=true,rankName=rankName,rankIndex=rankIndex,className=className,classFile=classFile}
     end
     if showOffline==false then C.call(SetGuildRosterShowOffline,false) end
     for name in pairs(G.activity) do if not G.roster[name] then G.activity[name]=nil end end

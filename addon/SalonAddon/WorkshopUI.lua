@@ -54,7 +54,7 @@ local function populate(container,rows,page,labelFn,idFn,selected)
         local row=rows[(index-1)*size+i];b.data=row;b:SetShown(row~=nil)
         if row then
             b.label:SetText(labelFn(row));U.setItem(b,row.itemID or row.output or row.order and row.order.output)
-            b:SetBackdropBorderColor(unpack(idFn(row)==selected and gold or {.20,.24,.31}))
+            w.rowStyle(b,idFn(row)==selected,false,i%2==0)
         end
     end
     return index,maxPage
@@ -199,12 +199,12 @@ function U.updateWorkshop(page)
     local ownOffers=offers and page.recipeMode=="OWN"
     page.offerOwn:SetShown(offers);page.offerGuild:SetShown(offers);page.hint:SetShown(not offers)
     for key,b in pairs(page.modeButtons) do
-        b:SetBackdropColor(unpack(key==mode and {.20,.19,.12,1} or {.07,.11,.18,1}))
-        b:SetBackdropBorderColor(unpack(key==mode and gold or {.30,.29,.26}))
+        b.selectedRow=key==mode;b:SetBackdropColor(unpack(key==mode and w.theme.selected or w.theme.button))
+        b:SetBackdropBorderColor(unpack(key==mode and gold or w.theme.border))
     end
     page.materials.onSelect=nil
-    page.offerOwn:SetBackdropBorderColor(unpack(ownOffers and gold or {.30,.29,.26}))
-    page.offerGuild:SetBackdropBorderColor(unpack(offers and not ownOffers and gold or {.30,.29,.26}))
+    page.offerOwn:SetBackdropBorderColor(unpack(ownOffers and gold or w.theme.border))
+    page.offerGuild:SetBackdropBorderColor(unpack(offers and not ownOffers and gold or w.theme.border))
     page.scanButton.label:SetText(offers and "Bestand prüfen" or "Beruf erfassen")
     if mode=="CRAFT" then
         rows=T.findCrafts(query);key=function(r)return r.id end
