@@ -122,7 +122,7 @@ function U.updateEnchantments(page)
         page.materialTitle:SetText("Benötigte Materialien");page.footer:SetText("");return
     end
     page.detailTitle:SetText(chosen.name)
-    local description=E.description(chosen.id) or "Effekt im WoW-Zaubertooltip ansehen."
+    local description=E.displayDescription(chosen.id)
     page.detail:set((chosen.confirmed and "|cff63d78cFür dieses Item vom Spiel bestätigt.|r" or "|cffe7bd65Platzvorschlag; Eignung im Handelsfenster prüfen.|r").."\n"..description)
     page.makerIndex=math.max(1,math.min(page.makerIndex,#chosen.makers));local maker=chosen.makers[page.makerIndex]
     page.maker:SetText(maker.name.."\n"..(maker.stale and "Veraltete Daten" or maker.online and "Online" or "Offline").." · "..page.makerIndex.."/"..#chosen.makers)

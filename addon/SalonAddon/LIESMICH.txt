@@ -1,4 +1,4 @@
-Salon Addon 1.0.0 - lokaler Abnahmestand für WoW Forever (16001)
+Salon Addon 1.0.1 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -39,6 +39,8 @@ benötigen dieselbe aktuelle Version und zeitweise gemeinsame Onlinezeiten.
 Verzauberungen: getragenen Gegenstand und Rezept auswählen. Das Addon zeigt
 nur Verzauberungen für den gewählten Platz, den Verzauberer und die Materialliste.
 Platzvorschläge im Handelsfenster prüfen.
+Der Verzauberungseffekt erscheint auf Deutsch, soweit er erkannt wird.
+Für unbekannte Effekte zeigt das Addon einen Hinweis auf den Zaubertooltip.
 
 Kalender: Tag auswählen und „Neu“ anklicken. Datum und Uhrzeit mit Tasten
 anpassen oder eingeben. Dungeon/Raid über die Namenssuche in der Instanzliste
@@ -51,8 +53,8 @@ je einmal angezeigt (Kalender-Leserecht erforderlich).
 
 Installation/Updates für Mitglieder sind über CurseForge vorgesehen.
 Kein eigener Windows-Updater. Das Projekt wurde laut Projektleitung freigegeben.
-Dieser Abnahmestand wurde automatisch geprüft. Die abschließende Spielabnahme
-und Veröffentlichung der Version 1.0.0 erfolgen nach Freigabe der Projektleitung.
+Die Version 1.0.0 ist für CurseForge freigegeben; diese lokale Testversion 1.0.1
+wird erst nach der ausdrücklichen Freigabe der Projektleitung veröffentlicht.
 
 Quellcode/Anleitung: https://github.com/Magickid81/SalonAddon
 Code: MIT-Lizenz. Vom Nutzer geliefertes Gildenlogo ist davon ausgenommen;

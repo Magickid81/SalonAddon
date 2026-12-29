@@ -341,6 +341,32 @@ check('Selecting legs shows only leg enchants even when native validation accept
  S.UI.update();assert(page.rows[1].recipe.id==202 and not page.rows[2]:IsShown())
  `,{full:true});
 
+check('Enchantments display German effect descriptions even when Forever returns English',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local E,G=S.Enchantments,S.Guild
+ local descriptions={
+   [201]='Permanently enchant a cloak to give 30 additional armor.',
+   [202]='Permanently enchant a cloak to increase fire resistance by 7.',
+   [203]='Permanently enchant a cloak to sometimes release an unknown effect.',
+   [204]='Verzaubert einen Umhang dauerhaft und erhöht die Rüstung um 50.',
+   [205]='Permanently enchant a cloak to give 1% dodge chance.',
+   [206]='Permanently enchant a cloak to give 5 additional armor.'}
+ C_Spell={GetSpellDescription=function(id)return descriptions[id] end}
+ C_TradeSkillUI.GetRecipeDescription=function(id)if id==206 then return 'Verzaubert einen Umhang dauerhaft und erhöht die Rüstung um 5.' end end
+ GetInventoryItemLink=function(_,slot)if slot==15 then return 'item:915:0' end end
+ C_Item.GetItemInfoInstant=function()return 915,'Rüstung','Stoff','INVTYPE_CLOAK',9000,4,1 end
+ local recipes={};for id in pairs(descriptions)do recipes[id]={name='Umhang - Verteidigung '..id,learned=true}end
+ S.db.guilds[G.key].members['Bert Rose']={professions={[333]={name='Verzauberkunst',rank=300,maximum=300,scannedAt=NOW,recipes=recipes}},events={},signups={}}
+ S.UI.toggle();S.UI.select(5);local page=S.UI.pages[5];page.slot=15;S.UI.dirty=true;S.UI.update()
+ local details;page.detail.set=function(_,value) details=value end
+ page.recipeID=201;S.UI.dirty=true;S.UI.update()
+ assert(details:find('+30 Rüstung',1,true) and not details:find('Permanently',1,true))
+ assert(E.displayDescription(202):find('+7 Feuerwiderstand',1,true))
+ assert(not E.displayDescription(203):find('unknown effect',1,true))
+ assert(E.displayDescription(204)==descriptions[204]);assert(E.displayDescription(205):find('+1% Ausweichchance',1,true))
+ assert(E.displayDescription(206)==C_TradeSkillUI.GetRecipeDescription(206))
+ assert(E.description(201)==descriptions[201]) -- Slot detection still has access to the original game data.
+ `,{full:true});
+
 check('Workshop quotes requested item quantities, merges duplicate reagents, and exposes item tooltip',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
  C_TradeSkillUI.GetRecipeSchematic=function(id) return {outputItemID=id+1000,quantityMin=2,quantityMax=3,

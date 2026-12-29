@@ -1,3 +1,8 @@
+# 1.0.1 – Deutsche Verzauberungsbeschreibungen (lokale Testversion)
+
+- Deutsche Zauber- oder Rezeptbeschreibungen werden bevorzugt. Eindeutige englische Verzauberungsboni wie „30 additional armor“ werden mit dem tatsächlichen Zahlenwert auf Deutsch dargestellt. Unbekannte Effekte erhalten einen deutschen Hinweis auf den nativen Zaubertooltip.
+- Die ursprünglichen Zauberdaten bleiben für die Ausrüstungsplatzprüfung verfügbar. Ein Regressionstest prüft die tatsächliche Detailsicht mit der vom Nutzer gemeldeten Beschreibung.
+
 # 1.0.0 – Lokaler Abnahmestand
 
 - Aktiver Empfang von Gildendaten zählt vorübergehend als Online-Nachweis, falls die native Gildenliste den Online-Status noch nicht aktualisiert hat. Der native Gildenstatus wird bei Bedarf gedrosselt erneut angefragt.

@@ -171,9 +171,83 @@ function E.materials(recipe,maker)
     return reagents
 end
 
+local function cleanDescription(value)
+    if type(value)~="string" or not readable(value) then return nil end
+    local cleaned=M.clean(value,600)
+    if cleaned:match("%S") then return cleaned end
+end
+
+local function spellDescription(id)
+    return cleanDescription(C.call(C_Spell and C_Spell.GetSpellDescription,id))
+end
+
+local function recipeDescription(id)
+    return cleanDescription(C.call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeDescription,id,{}))
+end
+
 function E.description(id)
-    local value=C.call(C_Spell and C_Spell.GetSpellDescription,id)
-    if type(value)=="string" and readable(value) then return M.clean(value,600) end
-    local desc=C.call(C_TradeSkillUI and C_TradeSkillUI.GetRecipeDescription,id,{})
-    return type(desc)=="string" and readable(desc) and M.clean(desc,600) or nil
+    return spellDescription(id) or recipeDescription(id)
+end
+
+-- Forever sometimes provides English spell descriptions in a German client.
+-- Prefer German game text when available and translate only unambiguous
+-- numeric stat bonuses. Compound or unfamiliar effects retain the spell tooltip.
+local germanStats={
+    ["armor"]="Rüstung",["armour"]="Rüstung",["stamina"]="Ausdauer",["strength"]="Stärke",
+    ["agility"]="Beweglichkeit",["intellect"]="Intelligenz",["spirit"]="Willenskraft",
+    ["health"]="Gesundheit",["mana"]="Mana",["all stats"]="alle Attribute",
+    ["defense"]="Verteidigung",["defence"]="Verteidigung",["defense skill"]="Verteidigungsfertigkeit",
+    ["defense rating"]="Verteidigungswertung",["dodge"]="Ausweichen",["dodge chance"]="Ausweichchance",
+    ["dodge rating"]="Ausweichwertung",["parry rating"]="Parierwertung",["parry chance"]="Parierchance",
+    ["block rating"]="Blockwertung",["block chance"]="Blockchance",["block value"]="Blockwert",
+    ["attack power"]="Angriffskraft",["ranged attack power"]="Distanzangriffskraft",
+    ["spell power"]="Zaubermacht",["spell damage"]="Zauberschaden",["healing"]="Heilung",
+    ["spell damage and healing"]="Zauberschaden und Heilung",["weapon damage"]="Waffenschaden",
+    ["critical strike rating"]="kritische Trefferwertung",["critical strike chance"]="kritische Trefferchance",
+    ["hit rating"]="Trefferwertung",["hit chance"]="Trefferchance",["spell hit rating"]="Zaubertrefferwertung",
+    ["haste rating"]="Tempowertung",["movement speed"]="Bewegungstempo",
+    ["fire resistance"]="Feuerwiderstand",["frost resistance"]="Frostwiderstand",
+    ["nature resistance"]="Naturwiderstand",["shadow resistance"]="Schattenwiderstand",
+    ["arcane resistance"]="Arkanwiderstand",["all resistances"]="alle Widerstände",
+    ["resistance to fire"]="Feuerwiderstand",["resistance to frost"]="Frostwiderstand",
+    ["resistance to nature"]="Naturwiderstand",["resistance to shadow"]="Schattenwiderstand",
+    ["resistance to arcane"]="Arkanwiderstand",
+    ["resistance to all schools of magic"]="Widerstand gegen alle Magiearten",
+}
+
+local function germanDescription(value)
+    if not value then return nil end
+    local lower=value:lower()
+    if lower:match("^%s*permanently") or lower:match("^%s*enchants? ") then return nil end
+    if contains(lower,{"verzauber","dauerhaft","erhöht","erhöhen","verleiht","gewährt","fügt","verbessert","verringert"}) then return value end
+end
+
+local function translatedDescription(value)
+    if not value then return nil end
+    local normalized=value:lower():gsub("%s+"," "):gsub("%s*%.%s*$","")
+    local effect=normalized:match("^permanently enchants? .- to (.+)$")
+    if not effect then return nil end
+    local verb,bonus=effect:match("^(%a+) (.+)$")
+    local amount,stat
+    local number="(%+?%d+%.?%d*%%?)"
+    if verb=="give" or verb=="grant" or verb=="add" then
+        amount,stat=bonus:match("^"..number.." (.+)$")
+        if not amount then amount,stat=bonus:match("^a "..number.." bonus to (.+)$") end
+        if stat then stat=stat:gsub("^additional ","") end
+    elseif verb=="increase" then
+        stat,amount=bonus:match("^(.+) by "..number.."$")
+        if stat then stat=stat:gsub("^your ","") end
+    end
+    local label=stat and germanStats[stat]
+    if not amount or not label then return nil end
+    return "Dauerhafte Verzauberung\n+"..amount:gsub("^%+",""):gsub("%.",",").." "..label
+end
+
+function E.displayDescription(id)
+    local spell=spellDescription(id)
+    local localized=germanDescription(spell)
+    if localized then return localized end
+    local recipe=recipeDescription(id)
+    return germanDescription(recipe) or translatedDescription(spell) or translatedDescription(recipe)
+        or "WoW liefert für diesen Effekt keine deutsche Beschreibung. Details im Zaubertooltip ansehen."
 end
