@@ -1,3 +1,8 @@
+# 1.0.2 – Bestelloberfläche ohne Testauftrag (lokale Testversion)
+
+- Eigene Rezepte zeigen den Hinweis zur Selbstherstellung und die Materialberechnung. Bestellungen können bei anderen Gildenherstellern ausgelöst werden.
+- Die Ausführung lokaler Testaufträge aus der Entwicklungsphase ist entfernt. Alte gespeicherte Testdaten erscheinen nicht mehr in der Auftragsübersicht.
+
 # 1.0.1 – Deutsche Verzauberungsbeschreibungen (lokale Testversion)
 
 - Deutsche Zauber- oder Rezeptbeschreibungen werden bevorzugt. Eindeutige englische Verzauberungsboni wie „30 additional armor“ werden mit dem tatsächlichen Zahlenwert auf Deutsch dargestellt. Unbekannte Effekte erhalten einen deutschen Hinweis auf den nativen Zaubertooltip.

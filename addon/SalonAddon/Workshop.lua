@@ -43,7 +43,7 @@ function T.context(key)
     if not key then return end
     local own=S.character.guildData[key]
     own.workshop=own.workshop or {needs={},orders={},replies={},counter=0,revision=0}
-    own.workshop.tests=own.workshop.tests or {};own.workshop.recipeOffers=own.workshop.recipeOffers or {}
+    own.workshop.recipeOffers=own.workshop.recipeOffers or {}
     local guild=S.db.guilds[key]
     guild.workshop=guild.workshop or {catalogs={},orders={}}
     guild.workshop.categories=guild.workshop.categories or {};guild.workshop.offers=guild.workshop.offers or {}
@@ -602,23 +602,6 @@ function T.order(id,crafter,amount)
     T.changed();return true,"Bestellung gespeichert. Warte auf die Annahme durch den Hersteller.",orderID
 end
 
-function T.testOrder(id,amount)
-    local own=T.own()
-    if not own then return false,"Ein Gildencharakter wird benötigt." end
-    local recipe=T.localCatalog()[id]
-    local quote=T.quote(recipe,amount)
-    if not quote or time()-recipe.scannedAt>M.STALE then
-        return false,"Öffne deinen passenden Beruf und erfasse das Rezept erneut."
-    end
-    if count(own.tests)>=20 then return false,"Bitte zuerst alte Testaufträge archivieren." end
-    own.counter=own.counter+1
-    local orderID="TEST:"..M.eventID(S.me,time(),own.counter)
-    own.tests[orderID]={crafter=S.me,recipeID=id,name=recipe.name,output=recipe.output,quantity=amount,crafts=quote.crafts,
-        min=quote.min,max=quote.max,materials=quote.materials,state="OPEN"}
-    S.refresh()
-    return true,"Lokaler Testauftrag erstellt. Du kannst beide Rollen ausprobieren.",orderID
-end
-
 function T.orders()
     local rows={};local cache=T.cache();local own=T.own()
     if not own then return rows end
@@ -639,9 +622,6 @@ function T.orders()
         end
     end
     add(S.me,own.orders)
-    for id,order in pairs(own.tests or {}) do
-        rows[#rows+1]={id=id,requester=S.me,order=order,state=order.state,incoming=false,test=true}
-    end
     if cache then for name,p in pairs(cache.orders) do
         if name~=S.me and G.roster[name] and A.can("recipesWrite",name) then add(name,p.orders) end
     end end
@@ -657,12 +637,6 @@ end
 function T.actions(row)
     if not row then return {} end
     local state=row.state
-    if row.test then
-        local nextActions={OPEN={"ACCEPTED","DECLINED"},ACCEPTED={"MATERIALS_SENT","CANCELLED"},
-            MATERIALS_SENT={"MATERIALS_RECEIVED"},MATERIALS_RECEIVED={"CRAFTED"},CRAFTED={"SHIPPED"},
-            SHIPPED={"RECEIVED"},RECEIVED={"ARCHIVE"},DECLINED={"ARCHIVE"},CANCELLED={"ARCHIVE"}}
-        return nextActions[state] or {}
-    end
     if not T.enabled() then return {} end
     if row.incoming then
         if state=="OPEN" then return {"ACCEPTED","DECLINED"} end
@@ -684,10 +658,6 @@ function T.transition(id,state)
     local allowed=false;for _,action in ipairs(T.actions(row)) do if action==state then allowed=true end end
     if not allowed then return false,"Diese Änderung ist für den aktuellen Auftragsstand nicht möglich." end
     local own=T.own()
-    if row.test then
-        if state=="ARCHIVE" then own.tests[id]=nil else own.tests[id].state=state end
-        S.refresh();return true,"Testauftrag: Schritt bestätigt."
-    end
     if state=="ACCEPTED" then
         local r=T.localCatalog()[row.order.recipeID];local quote=T.quote(r,row.order.quantity)
         if not quote or time()-r.scannedAt>M.STALE or r.output~=row.order.output or quote.crafts~=row.order.crafts

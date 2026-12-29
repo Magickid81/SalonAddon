@@ -128,16 +128,21 @@ check('Craft quantity and material note preserve keyboard focus across live reca
  page.note.focus=true;page.note:SetText('R');S.UI.update();assert(page.note.focus)
  page.note:SetText('Runenstoff');S.UI.update();assert(page.note.focus and page.note:GetText()=='Runenstoff')`,{full:true});
 
-check('Own manufacturer exposes a private test order and exercises both roles without wire records',`
+check('Own recipes show materials without test orders and real orders target other guild members',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());S.UI.toggle();S.UI.select(2)
  local page=S.UI.pages[2];page.selected=100;S.UI.dirty=true;S.UI.update()
- assert(page.action:IsShown() and page.action.label:GetText()=='Lokalen Testauftrag anlegen')
- page.quantity:SetText('12');S.UI.update();page.action.scripts.OnClick(page.action)
- local T=S.Workshop;local id=next(T.own().tests);assert(id and S.UI.tab==3 and S.UI.pages[3].selected==id)
- assert(T.own().tests[id].quantity==12 and T.own().tests[id].materials[1].count==36)
- for _,state in ipairs({'ACCEPTED','MATERIALS_SENT','MATERIALS_RECEIVED','CRAFTED','SHIPPED','RECEIVED'}) do assert(T.transition(id,state)) end
- assert(T.own().tests[id].state=='RECEIVED' and next(T.own().orders)==nil)
- assert(not T.encode('O',NOW):find(id,1,true));assert(T.transition(id,'ARCHIVE'));assert(next(T.own().tests)==nil)`,{full:true});
+ assert(not page.action:IsShown() and page.quantity:IsShown() and page.materials.scroll:IsShown())
+ page.quantity:SetText('12');S.UI.update();assert(page.materialTitle:GetText():find('12 Herstellungen',1,true))
+ local T=S.Workshop;local old='TEST:Anna Rose:1:1'
+ T.own().tests={[old]={crafter=S.me,recipeID=100,name='Alter Testauftrag',output=1100,quantity=1,state='OPEN'}}
+ page.action.scripts.OnClick(page.action);assert(next(T.own().orders)==nil and #T.orders()==0)
+ assert(not T.transition(old,'ACCEPTED') and not T.encode('O',NOW):find(old,1,true))
+ local recipe=T.localCatalog()[100];T.cache().catalogs['Bert Rose']={entries={[100]=recipe}}
+ T.invalidateCrafts();page.crafterIndex=2;S.UI.dirty=true;S.UI.update()
+ assert(page.activeCrafter.name=='Bert Rose' and page.action:IsShown() and page.action.label:GetText()=='Bei diesem Hersteller bestellen')
+ page.action.scripts.OnClick(page.action);local id=next(T.own().orders);assert(id and S.UI.tab==3)
+ assert(T.own().orders[id].crafter=='Bert Rose' and T.own().orders[id].materials[1].count==36)
+ assert(#T.orders()==1 and T.encode('O',NOW):find(id,1,true))`,{full:true});
 
 check('Large profession scans are atomic, time-sliced, and stop on closing Salon',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN')
@@ -269,7 +274,8 @@ check('Profession tree expands and collapses native categories and searches leav
  S.UI.select(2);page=S.UI.pages[2];tree=page.list
  page.search:SetText('Testschwert');S.UI.update()
  assert(tree.nodes[3].data.id==100 and tree.nodes[2].label=='Waffen')
- tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update();assert(page.action:IsShown())
+ tree.rows[3].scripts.OnClick(tree.rows[3]);S.UI.update()
+ assert(page.selected==100 and page.materials.scroll:IsShown() and not page.action:IsShown())
  local p=S.character.professions[164];p.rank=299;p.recipes[100].skillUp=true;p.recipes[100].skillVerified=true
  assert(S.Workshop.setNeed(200,2,'Schmiedekunst: Testschwert (Skillen)'))
  page.mode='MATERIALS';page.search:SetText('item:200');S.UI.update()

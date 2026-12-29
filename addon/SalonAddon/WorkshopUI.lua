@@ -173,9 +173,10 @@ function U.workshopPage(page)
             if not T.quote(crafter.recipe,1) or time()-crafter.recipe.scannedAt>M.STALE then
                 if crafter.name==S.me then S.scan() end
                 return
+            elseif crafter.name==S.me then
+                return
             elseif not M.number(qty,1,10000) then
                 S.status("Bitte eine Stückzahl zwischen 1 und 10000 eingeben.");return
-            elseif crafter.name==S.me then ok,msg,orderID=T.testOrder(page.selected,qty)
             else ok,msg,orderID=T.order(page.selected,crafter.name,qty) end
             status(ok,msg)
             if ok then
@@ -357,7 +358,7 @@ function U.updateWorkshop(page)
     local stale=time()-crafter.recipe.scannedAt>M.STALE
     page.info.scroll:SetHeight(32)
     if stale then page.info:set("Veralteter Berufsdatenstand. Neu erfassen lassen.")
-    elseif crafter.name==S.me then page.info:set(recipeAvailable and "Dein eigenes Rezept. Ein lokaler Testauftrag ist möglich." or "Dein eigenes Rezept. Die Materialdaten fehlen noch.")
+    elseif crafter.name==S.me then page.info:set(recipeAvailable and "Du kannst dieses Rezept selbst herstellen." or "Dein eigenes Rezept. Die Materialdaten fehlen noch.")
     else page.info:set("Hersteller kennt dieses Rezept.") end
     page.quantity.hint:SetText("Gewünschte Stückzahl");page.quantity:Show();page.quantity.hint:Show()
     page.materialTitle:Show();page.materials.scroll:Show()
@@ -369,8 +370,7 @@ function U.updateWorkshop(page)
         if crafter.name==S.me then page.action:Show();page.action.label:SetText("Eigenen Beruf erneut erfassen") end
     elseif not amountValid then page.materialTitle:SetText("Bitte gewünschte Stückzahl zwischen 1 und 10000 eingeben.")
     elseif not quote then page.materialTitle:SetText("Für diese Menge kann keine Materialliste berechnet werden.")
-    elseif crafter.name==S.me then page.action:Show();page.action.label:SetText("Lokalen Testauftrag anlegen")
-    else page.action:Show();page.action.label:SetText("Bei diesem Hersteller bestellen") end
+    elseif crafter.name~=S.me then page.action:Show();page.action.label:SetText("Bei diesem Hersteller bestellen") end
 end
 
 -- Unread order notices are local to the character and guild. Existing open
@@ -418,17 +418,16 @@ function U.updateOrders(page)
     if page.mode=="ALL" then for id in pairs(unread) do unread[id]=nil end end
     U.refreshOrderBadge(all)
     local maxPage;page.listPage,maxPage=populate(page.list,rows,page.listPage,function(row)
-        return (row.test and "[TEST] " or "")..row.order.quantity.." × "..row.order.name.."\n"..T.labels[row.state]
+        return row.order.quantity.." × "..row.order.name.."\n"..T.labels[row.state]
     end,function(row)return row.id end,page.selected)
     page.listLabel:SetText(#rows.." Aufträge · Seite "..page.listPage.." / "..maxPage)
     local row=selected(rows,page.selected,function(r)return r.id end)
     page.product:SetShown(row~=nil);for _,b in ipairs(page.buttons) do b:Hide() end
     if not row then page.info:set("Wähle einen Auftrag oder bestelle in Berufe & Material. Neue Aufträge erscheinen nach dem Gildenabgleich.");page.materials:set({});return end
-    local o=row.order;U.setItem(page.product,o.output);page.product.title:SetText((row.test and "[TEST] " or "")..o.quantity.." × "..o.name)
+    local o=row.order;U.setItem(page.product,o.output);page.product.title:SetText(o.quantity.." × "..o.name)
     local lines={T.labels[row.state],"Besteller: "..row.requester,"Hersteller: "..o.crafter,
         o.crafts.." Herstellungen · Ertrag "..o.min..(o.min~=o.max and "–"..o.max or "")}
-    if row.test then lines[#lines+1]="Nur lokal: Alle Schritte können ohne Postversand simuliert werden."
-    elseif row.state=="ACCEPTED" and not row.incoming then lines[#lines+1]="Sende die Materialien an "..o.crafter.."." end
+    if row.state=="ACCEPTED" and not row.incoming then lines[#lines+1]="Sende die Materialien an "..o.crafter.."." end
     if row.state=="CRAFTED" and row.incoming then lines[#lines+1]="Sende die fertige Ware an "..row.requester.." zurück." end
     page.info:set(table.concat(lines,"\n"));page.materials:set(o.materials,not row.incoming)
     for i,action in ipairs(T.actions(row)) do local b=page.buttons[i];b.state=action;b.label:SetText(actionLabels[action]);b:Show() end
@@ -446,7 +445,7 @@ function U.refreshOrderBadge(all)
     local incoming,notifications=0,0
     for _,row in ipairs(all) do
         if row.incoming and row.state=="OPEN" then incoming=incoming+1 end
-        if unread[row.id] and not row.test then notifications=notifications+1 end
+        if unread[row.id] then notifications=notifications+1 end
     end
     if not S.Access.canReadTab(3) then notifications=0;incoming=0 end
     U.unreadOrderCount=notifications
