@@ -60,6 +60,8 @@ Der Nutzer hat 0.1.0 im offiziellen Forever-Client selbst ausprobiert und die Ob
 
 **Lokale Version 1.0.2 am 29.12.2026:** Auf Nutzerwunsch wurde die interne Testauftragsfunktion aus der Bestellansicht, Auftragsliste und Auftragsbearbeitung entfernt. Eigene Rezepte bleiben mit Materialberechnung sichtbar, echte Bestellungen gehen an andere Gildenhersteller. Historische lokale Testdatensätze bleiben im Speicher getrennt und erscheinen weder in der Auftragsliste noch in Gildennachrichten. Der Regressionstest prüft die tatsächliche Oberfläche beim eigenen und beim fremden Hersteller einschließlich der Materialmengen und eines echten Auftrags. 65 Tests bestanden, ZIP mit 19 Dateien und CurseForge-Trockenlauf erfolgreich geprüft. Am 29.12.2026 um 20:01 Uhr fünf Dateien der Forever-Installation aktualisiert, alle 19 Dateiprüfsummen stimmen. Sicherung von 1.0.1 in `SalonAddon-Backups/SalonAddon-backup-1.0.1-20261229-200145-606133`. Veröffentlichung von 1.0.2 erst nach ausdrücklicher Nutzerfreigabe.
 
+**Veröffentlichung 1.0.2 am 29.12.2026:** Auf ausdrücklichen Nutzerwunsch wurde Version 1.0.2 als Release für WoW Forever 1.60.1 hochgeladen. [Workflow 52592215529](https://github.com/Magickid81/SalonAddon/actions/runs/52592215529) hat alle 65 Tests erneut bestanden. CurseForge bestätigte die Datei-ID **10715865** ([Datei](https://www.curseforge.com/wow/addons/salonaddon/files/10715865)). Verarbeitung und Moderationsfreigabe waren zum Uploadzeitpunkt noch ausstehend. Die Freigabe gilt ausschließlich für Version 1.0.2.
+
 ## Wesentliche Grenzen
 
 - Alle teilnehmenden Charaktere müssen die eigenen Berufe öffnen und zeitweise gemeinsam online sein.
