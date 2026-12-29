@@ -1,3 +1,8 @@
+# 1.1.1 – Reduzierter Aufbau beim Öffnen (lokale Testversion)
+
+- Seitennavigation und Startseite öffnen mit weniger UI-Elementen. Weitere Reiter werden beim ersten Besuch aufgebaut und anschließend wiederverwendet. Klassensymbole, Dashboard-Symbole und Fortschrittsanzeige verwenden kompakte Textdarstellungen.
+- Reaktion auf einen nativen Forever-Absturz beim Öffnen von 1.1.0. Der tatsächliche native Auslöser ist noch im Client zu bestätigen.
+
 # 1.1.0 – Neue Salon-Oberfläche und Kalenderklassen (lokale Testversion)
 
 - Seitliche Navigation mit Gildenrose, Seitentitel, aktiver Registerkarte und eigener dunkelgrauer Salon-Farbgestaltung. Startseite mit Gildenwappen, beruflichen Fertigkeitsständen, Kennzahlen und kommenden Gildenterminen. Die Fenstergröße passt sich an den verfügbaren Bildschirm an.

@@ -106,14 +106,17 @@ check('Sidebar layout fits the viewport and dashboard displays guild data in reu
  UIParent:SetSize(1024,768)
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');assert(ScanForTest());local U,G=S.UI,S.Guild
  assert(G.createEvent('Gildenabend',NOW+3600,'','EVENT'));assert(G.signup(next(G.own().events),'DAMAGER'))
- U.toggle();local page=U.pages[1]
+ local before=FRAME_COUNT;U.toggle();local page=U.pages[1]
+ assert(FRAME_COUNT-before<150,'initial window allocated '..(FRAME_COUNT-before)..' widgets')
+ assert(page.built and not U.pages[2].built and not U.pages[6].built,'hidden tabs were built eagerly')
  assert(#U.tabs==8 and U.tabs[1].parent==U.sidebar and U.tabs[1].indicator:IsShown())
  assert(U.tabs[2].point[3]<U.tabs[1].point[3] and U.pages[1].point[2]>U.sidebar:GetWidth())
  assert(U.frame:GetWidth()*U.frame.scale<UIParent:GetWidth() and U.frame:GetHeight()*U.frame.scale<UIParent:GetHeight())
  assert(page.homeName:GetText()==S.me and page.metrics[1]:GetText()=='1' and page.metrics[2]:GetText()=='1')
  assert(page.professionRows[1]:IsShown() and page.professionRows[1].label:GetText()=='Schmiedekunst')
  assert(page.homeEvents:GetText():find('Gildenabend',1,true))
- U.tabs[6].scripts.OnClick(U.tabs[6]);assert(U.tab==6 and U.pageTitle:GetText()=='Kalender' and U.tabs[6].indicator:IsShown() and not U.tabs[1].indicator:IsShown())
+ U.tabs[6].scripts.OnClick(U.tabs[6]);assert(U.pages[6].built and U.tab==6 and U.pageTitle:GetText()=='Kalender' and U.tabs[6].indicator:IsShown() and not U.tabs[1].indicator:IsShown())
+ local loaded=FRAME_COUNT;U.select(1);U.select(6);assert(FRAME_COUNT==loaded,'switching tabs rebuilt widgets')
  `,{full:true});
 check('UI shows workshop, orders and guild member states',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');ScanForTest();S.UI.toggle()

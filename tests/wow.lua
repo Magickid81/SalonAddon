@@ -2,7 +2,7 @@
 CLOCK=100;NOW=1800000000;FRAME_COUNT=0;SENT={};SlashCmdList={};UISpecialFrames={}
 STANDARD_TEXT_FONT="Fonts\\FRIZQT__.TTF"
 local methods={}
-for _,name in ipairs({"SetJustifyH","SetJustifyV","SetFont","SetTextColor","SetVertexColor","SetBackdropColor","SetBackdropBorderColor","SetBackdrop","SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","StartMoving","StopMovingOrSizing","SetAutoFocus","SetMaxLetters","SetNumeric","SetOwner","SetHyperlink","AddLine","SetAllPoints"}) do methods[name]=function() end end
+for _,name in ipairs({"SetJustifyH","SetJustifyV","SetFont","SetTextColor","SetBackdropColor","SetBackdropBorderColor","SetBackdrop","SetFrameStrata","SetClampedToScreen","SetMovable","EnableMouse","EnableMouseWheel","RegisterForDrag","StartMoving","StopMovingOrSizing","SetAutoFocus","SetMaxLetters","SetNumeric","SetOwner","SetHyperlink","AddLine","SetAllPoints"}) do methods[name]=function() end end
 function methods:SetPoint(...) self.point={...} end
 function methods:GetPoint() return unpack(self.point) end
 function methods:ClearAllPoints() self.point=nil end

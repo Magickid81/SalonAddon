@@ -5,7 +5,7 @@ S.UI=U
 local gold={.93,.77,.53};local muted={.66,.68,.74};local white={.94,.94,.96}
 local theme={sidebar={.112,.113,.145,1},surface={.155,.157,.19,1},button={.18,.18,.22,1},
     row={.115,.116,.147,1},alternate={.135,.136,.168,1},branch={.18,.162,.205,1},
-    selected={.27,.19,.235,1},border={.29,.29,.34,1},separator={.205,.207,.245,1},track={.21,.21,.25,1}}
+    selected={.27,.19,.235,1},border={.29,.29,.34,1},separator={.205,.207,.245,1}}
 local windowWidth,windowHeight=1260,690
 local pageLeft,pageTop=228,100
 local logo="Interface\\AddOns\\SalonAddon\\Media\\GuildLogo"
@@ -107,6 +107,16 @@ end
 function U.select(index)
     if not S.Access.canReadTab(index) then S.status("Dein Gildenrang hat für diesen Bereich kein Leserecht.");return end
     if U.editor and index~=6 then U.editor:Hide() end
+    local page=U.pages[index]
+    if not page.built then
+        if page.buildFailed then S.status("Diese Ansicht konnte nicht aufgebaut werden. Bitte /reload ausführen.");return end
+        local ok=pcall(U.builders[index],page)
+        if not ok then
+            page.buildFailed=true;page:Hide()
+            S.status("Diese Ansicht konnte nicht aufgebaut werden. Bitte /reload ausführen.");return
+        end
+        page.built=true
+    end
     if index==3 and (U.unreadOrderCount or 0)>0 then
         local page=U.pages[3];page.mode="ALL";page.listPage=1;page.selected=nil
     end
@@ -146,7 +156,7 @@ local function home(page)
         local b=button(page,320+((i-1)%2)*344,2+math.floor((i-1)/2)*82,336,72,"",function() U.select(card[2]) end)
         b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",66,-12);b.label:SetSize(254,20);b.label:SetJustifyH("LEFT")
         b.label:SetText(card[1]);b.label:SetTextColor(unpack(muted))
-        image(b,16,16,38,38,"Interface\\Icons\\"..card[3])
+        text(b,16,16,38,40,"|TInterface\\Icons\\"..card[3]..":36:36|t",white,13)
         page.metrics[i]=text(b,66,34,254,30,"",white,22)
     end
     local professions=panel(page,320,166,680,188)
@@ -156,11 +166,10 @@ local function home(page)
     for i=1,6 do
         local x=16+((i-1)%2)*330;local y=48+math.floor((i-1)/2)*41
         local slot=CreateFrame("Frame",nil,professions);slot:SetPoint("TOPLEFT",x,-y);slot:SetSize(322,39)
-        slot.icon=image(slot,0,2,26,26,"Interface\\Icons\\INV_Misc_QuestionMark")
+        slot.icon=text(slot,0,2,28,30,"",white,13)
         slot.label=text(slot,35,0,208,19,"",white,13)
         slot.rank=text(slot,241,0,75,19,"",muted,12);slot.rank:SetJustifyH("RIGHT")
-        local track=image(slot,35,23,280,5,"Interface\\Buttons\\WHITE8X8");track:SetVertexColor(unpack(theme.track))
-        slot.fill=image(slot,35,23,1,5,"Interface\\Buttons\\WHITE8X8");slot.fill:SetVertexColor(unpack(gold))
+        slot.progress=text(slot,35,20,280,17,"",white,13)
         page.professionRows[i]=slot
     end
     page.professionEmpty=text(professions,16,58,640,65,"Öffne deine Berufe, um Rezepte und Fertigkeitsstand zu erfassen.",muted,14)
@@ -199,10 +208,11 @@ local function updateHome(page)
     for i,row in ipairs(page.professionRows) do
         local p=professions[i];row:SetShown(p~=nil)
         if p then
-            row.icon:SetTexture("Interface\\Icons\\"..(professionIcons[p.id] or "INV_Misc_Book_09"))
+            row.icon:SetText("|TInterface\\Icons\\"..(professionIcons[p.id] or "INV_Misc_Book_09")..":26:26|t")
             row.label:SetText(p.name);row.rank:SetText(tostring(p.rank or 0).." / "..tostring(p.maximum or 0))
             local fraction=type(p.maximum)=="number" and p.maximum>0 and math.max(0,math.min(1,(p.rank or 0)/p.maximum)) or 0
-            row.fill:SetShown(fraction>0);row.fill:SetWidth(math.max(1,280*fraction))
+            local segments=math.floor(fraction*20+.5)
+            row.progress:SetText(colored(string.rep("━",segments),"ffedc788")..colored(string.rep("━",20-segments),"ff41414e"))
         end
     end
     local lines={}
@@ -334,7 +344,8 @@ end
 
 local function fitWindow(frame)
     local scale=math.min(1,(UIParent:GetWidth()-30)/windowWidth,(UIParent:GetHeight()-30)/windowHeight)
-    frame:SetScale(math.max(.1,scale))
+    scale=math.max(.1,scale)
+    if frame.salonScale~=scale then frame:SetScale(scale);frame.salonScale=scale end
 end
 
 function U.create()
@@ -363,13 +374,12 @@ function U.create()
     for i,label in ipairs(labels) do
         local b=button(U.sidebar,10,102+(i-1)*52,186,46,label,function() U.select(i) end)
         b.label:ClearAllPoints();b.label:SetPoint("TOPLEFT",43,-14);b.label:SetSize(138,24);b.label:SetJustifyH("LEFT")
-        image(b,12,12,23,23,"Interface\\Icons\\"..navIcons[i])
-        b.indicator=image(b,0,9,3,28,"Interface\\Buttons\\WHITE8X8");b.indicator:SetVertexColor(unpack(gold))
+        text(b,12,11,26,26,"|TInterface\\Icons\\"..navIcons[i]..":23:23|t",white,12)
+        b.indicator=text(b,0,10,9,29,"▎",gold,22)
         U.tabs[i]=b
         local page=CreateFrame("Frame",nil,f);page:SetPoint("TOPLEFT",pageLeft,-pageTop);page:SetSize(1020,540);page:Hide();U.pages[i]=page
     end
-    home(U.pages[1]);U.workshopPage(U.pages[2]);U.ordersPage(U.pages[3])
-    recipePage(U.pages[4]);U.enchantmentPage(U.pages[5]);U.calendarPage(U.pages[6]);U.adminPage(U.pages[7]);settingsPage(U.pages[8])
+    U.builders={home,U.workshopPage,U.ordersPage,recipePage,U.enchantmentPage,U.calendarPage,U.adminPage,settingsPage}
     U.statusLabel=text(f,pageLeft+8,658,1010,23,"",muted,12)
     f:SetScript("OnShow",function() fitWindow(f);U.dirty=true;if S.ready then S.windowOpened() end end)
     f:SetScript("OnHide",function()
@@ -496,6 +506,7 @@ function U.update()
     U.sidebarName:SetText(S.me or "")
     U.statusLabel:SetText(S.notice or "Öffne deine Berufe, damit die Gilde deinen Rezeptstand erhält.")
     local page=U.pages[U.tab]
+    if not page.built then return end
     if U.tab==1 then
         updateHome(page)
     elseif U.tab==2 then U.updateWorkshop(page)
