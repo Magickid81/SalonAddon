@@ -2,6 +2,13 @@ local _, S = ...
 local M,C,W = S.Model,S.Client,S.Wire
 local G={prefix="SALON1",calendarPrefix="SALONCAL",roster={},activity={},transfers={},calendarTransfers={},queue={},queueIndex=1,calendarQueue={},calendarIndex=1,counter=0,requestTimes={}}
 S.Guild=G
+local fullRefreshInterval=3600
+
+-- Spread the hourly request across clients; receiving a full guild query
+-- postpones our own request because all online peers already respond to it.
+function G.deferFullRefresh(now)
+    G.hourlyAt=now+fullRefreshInterval-math.random(0,30)
+end
 
 function G.context()
     if S.Workshop then S.Workshop.invalidateCategories(false) end
@@ -11,8 +18,9 @@ function G.context()
     if key~=G.key then
         G.key=key;G.queue={};G.queueIndex=1;G.transfers={};G.roster={};G.activity={};G.requestTimes={}
         G.sendAt=nil;G.calendarAt=nil;G.calendarQueue={};G.calendarIndex=1;G.calendarTransfers={}
-        G.retryAt=nil;G.sendFailures=0;G.repairRequests={};G.repairAt=nil;G.lastRequest=nil;G.rosterRequestAt=nil;G.bulkWorkshopNext=nil
+        G.retryAt=nil;G.sendFailures=0;G.repairRequests={};G.repairAt=nil;G.lastRequest=nil;G.rosterRequestAt=nil;G.bulkWorkshopNext=nil;G.hourlyAt=nil
         if key then
+            G.deferFullRefresh(GetTime())
             S.db.guilds[key]=S.db.guilds[key] or {members={}}
             S.character.guildData[key]=S.character.guildData[key] or {events={},signups={}}
             local data=S.character.guildData[key];data.signupTimes=data.signupTimes or {};data.reminders=data.reminders or {};data.calendarRevision=data.calendarRevision or 0
@@ -217,20 +225,25 @@ function G.publish()
     G.queue=W.chunks(payload,token) or {};G.queueIndex=1
 end
 
-function G.request()
-    if not G.key then S.status("Du bist derzeit in keiner Gilde.");return end
-    if not S.db.settings.share then S.status("Datenaustausch ist in den Einstellungen ausgeschaltet.");return end
-    if not G.registered then S.status("Addon-Nachrichten sind auf diesem Client nicht verfügbar.");return end
+function G.request(background)
+    if not G.key then if not background then S.status("Du bist derzeit in keiner Gilde.") end;return false end
+    if not S.db.settings.share then if not background then S.status("Datenaustausch ist in den Einstellungen ausgeschaltet.") end;return false end
+    if not G.registered then if not background then S.status("Addon-Nachrichten sind auf diesem Client nicht verfügbar.") end;return false end
     local now=GetTime()
-    if G.lastRequest and now-G.lastRequest<60 then S.status("Neue Gildenabfrage ist nach 60 Sekunden möglich.");return end
+    if G.lastRequest and now-G.lastRequest<60 then
+        if background then G.hourlyAt=G.lastRequest+60 else S.status("Neue Gildenabfrage ist nach 60 Sekunden möglich.") end
+        return false
+    end
     G.lastRequest=now
+    G.deferFullRefresh(now)
     G.requestRoster(now)
     -- The addon channel is invisible. Never use SendChatMessage or chat output.
     C.call(C_ChatInfo.SendAddonMessage,G.prefix,"Q","GUILD")
     if G.calendarRegistered then C.call(C_ChatInfo.SendAddonMessage,G.calendarPrefix,"Q","GUILD") end
     if S.Workshop then S.Workshop.request() end
     G.schedule(2+math.random()*8)
-    S.status("Gildendaten angefragt. Den Fortschritt siehst du unter Einstellungen.")
+    if not background then S.status("Gildendaten angefragt. Den Fortschritt siehst du unter Einstellungen.") end
+    return true
 end
 
 -- Targeted repair queries stay in the guild addon channel, so only the
@@ -302,6 +315,7 @@ function G.message(prefix,message,channel,sender)
         local key="profile:"..query..":"..sender
         if not G.requestTimes[key] or now-G.requestTimes[key]>=60 then
             G.requestTimes[key]=now
+            if query=="all" then G.deferFullRefresh(now) end
             -- Spread replies. The receive buffer permits a full 40-player guild
             -- simultaneously while bounding aggregate in-flight memory below.
             G.schedule(3+math.random()*40)
@@ -364,8 +378,12 @@ function G.tick(elapsed)
     G.elapsed=(G.elapsed or 0)+elapsed
     if G.elapsed<0.18 then return end
     G.elapsed=0
-    if G.retryAt and GetTime()<G.retryAt then return end
-    if G.checkStalledTransfers(GetTime()) then return end
+    local now=GetTime()
+    if G.retryAt and now<G.retryAt then return end
+    if G.checkStalledTransfers(now) then return end
+    if G.key and S.db.settings.share and G.registered and G.hourlyAt and now>=G.hourlyAt then
+        if G.request(true) then return end
+    end
     if S.Workshop and S.Workshop.tick(true) then return end
     if G.key and S.db.settings.share and G.calendarQueue[G.calendarIndex] then
         if G.sendPacket(G.calendarPrefix,G.calendarQueue[G.calendarIndex]) then

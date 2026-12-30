@@ -1,3 +1,8 @@
+# 1.1.3 – Stündlicher Gildenabgleich (lokale Testversion)
+
+- Ein vollständiger Abgleich aller vorhandenen Gildendaten wird etwa stündlich auch bei geschlossenem Salon-Fenster ausgelöst. Zeitversetzte Abfragen und das Verschieben des eigenen Abgleichs nach einer vollständigen Gildenabfrage reduzieren Mehrfachversand. Die bestehenden gedrosselten Paketübertragungen bleiben erhalten.
+- Die Einstellungen zeigen die Zeit bis zur nächsten automatischen Abfrage. Persönliche Bestände und Berufe werden weiterhin entsprechend der bisherigen Scanregeln erfasst.
+
 # 1.1.2 – Fortschrittsbalken und Navigation (lokale Testversion)
 
 - Echte farbige Balken für die Fertigkeitsstände auf der Startseite. Die aktive Seitennavigation bleibt nach einem Mauswechsel hervorgehoben.

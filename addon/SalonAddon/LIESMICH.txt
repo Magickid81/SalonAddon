@@ -1,4 +1,4 @@
-Salon Addon 1.1.2 - lokale Testversion für WoW Forever (16001)
+Salon Addon 1.1.3 - lokale Testversion für WoW Forever (16001)
 
 Öffnen: /salon oder Knopf an der Minimap.
 Jeden eigenen herstellenden Beruf einmal öffnen, damit Rezepte erfasst werden.
@@ -31,6 +31,9 @@ Ein Material anklicken, um seinen Gildenbedarf zu sehen.
 Taschen beim Öffnen oder manuell abgleichen; Bank beim Bankbesuch.
 Berufs- und Kategorieabfragen laufen nur bei geöffnetem Salon-Fenster.
 Gildenaustausch läuft bei geschlossenem Fenster weiterhin gedrosselt.
+Der vollständige Gildenabgleich wird ungefähr stündlich neu angefordert.
+Andere vollständige Gildenabfragen verschieben den nächsten eigenen Abgleich.
+Unter Einstellungen steht die Zeit bis zur nächsten automatischen Abfrage.
 Aufträge: Annahme, Materialversand, Herstellung, Rückversand und Erhalt
 bestätigen. Eine rote Markierung am Minimap-Knopf zeigt neue Aufträge und
 Statuswechsel an; ein Klick öffnet die Aufträge. WoW-Post oder Handel erfolgt
@@ -59,7 +62,7 @@ je einmal angezeigt (Kalender-Leserecht erforderlich).
 
 Installation/Updates für Mitglieder sind über CurseForge vorgesehen.
 Kein eigener Windows-Updater. Das Projekt wurde laut Projektleitung freigegeben.
-Die lokale Testversion 1.1.2
+Die lokale Testversion 1.1.3
 wird erst nach der ausdrücklichen Freigabe der Projektleitung veröffentlicht.
 
 Quellcode/Anleitung: https://github.com/Magickid81/SalonAddon

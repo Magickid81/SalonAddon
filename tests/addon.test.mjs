@@ -912,6 +912,27 @@ check('Repeated guild queries do not restart an in-flight snapshot or postpone t
  T.ordersAt=nil;T.offersAt=nil;T.requestAt=nil;G.calendarAt=nil
  CLOCK=due;G.tick(.2);assert(G.queue[1]==first and G.queueIndex==2 and G.sendAt==due)
  `,{full:true});
+check('Hourly guild refresh runs with the window closed, coalesces peer queries and pauses with sharing',`
+ S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,T=S.Guild,S.Workshop
+ local function clearScheduled()
+   G.sendAt=nil;G.calendarAt=nil;G.queue={};G.queueIndex=1;G.calendarQueue={};G.calendarIndex=1
+   T.requestAt=nil;T.repeatAt=nil;T.ordersAt=nil;T.offersAt=nil;T.catalogAt=nil;T.categoryAt=nil;T.queues={}
+ end
+ clearScheduled();local due=G.hourlyAt;assert(due>=CLOCK+3570 and due<=CLOCK+3600)
+ local scans=0;S.Client.captureBagRecipes=function()scans=scans+1 end;S.Client.refreshProfessions=function()scans=scans+1 end
+ S.Workshop.tickCategoryLookup=function()scans=scans+1 end
+ CLOCK=due-1;S.frame.scripts.OnUpdate(nil,.25);assert(#SENT==0 and scans==0)
+ CLOCK=due;S.frame.scripts.OnUpdate(nil,.25)
+ local prefixes={};for _,packet in ipairs(SENT) do assert(packet[2]=='Q' and packet[3]=='GUILD');prefixes[packet[1]]=true end
+ assert(prefixes[G.prefix] and prefixes[G.calendarPrefix] and prefixes[T.catalogPrefix] and prefixes[T.orderPrefix] and prefixes[T.offerPrefix])
+ assert(G.sendAt and G.calendarAt and T.catalogAt and T.categoryAt and T.ordersAt and T.offersAt and not S.UI.frame and scans==0)
+ local ownDue=G.hourlyAt;CLOCK=CLOCK+100;G.message(G.prefix,'Q','GUILD','Bert Rose')
+ assert(G.hourlyAt>ownDue and G.hourlyAt>=CLOCK+3570)
+ local peerDue=G.hourlyAt;G.message(G.prefix,'Q:'..S.me,'GUILD','Bert Rose');assert(G.hourlyAt==peerDue)
+ clearScheduled();SENT={};S.db.settings.share=false;CLOCK=peerDue+1;S.frame.scripts.OnUpdate(nil,.25);assert(#SENT==0 and scans==0)
+ S.db.settings.share=true;S.frame.scripts.OnUpdate(nil,.25);assert(#SENT==5 and G.hourlyAt>CLOCK+3500 and scans==0)
+ GUILD=nil;G.context();assert(not G.hourlyAt)
+ `,{full:true});
 check('Stalled snapshots trigger bounded repair requests addressed only to their sender',`
  S.frame.scripts.OnEvent(nil,'PLAYER_LOGIN');local G,T,W=S.Guild,S.Workshop,S.Wire
  local sender='Bert Rose';W.receive(G.transfers,sender,'B:Token:2:181',CLOCK)

@@ -311,8 +311,8 @@ local function settingsPage(page)
     text(page,25,456,455,70,"Salon Addon "..S.version.." · WoW Forever\nServer: "..(worlds[S.ruleset] or "Spielregeln unbekannt").."\nÖffnen: Minimap-Knopf oder /salon",muted,13)
     text(page,530,20,466,30,"Gildenabgleich",gold,22)
     button(page,530,65,466,34,"Gildendaten abgleichen",function() G.request() end)
-    page.syncSummary=text(page,530,115,466,60,"",white,13)
-    page.syncDetails=scrollText(page,530,185,450,345)
+    page.syncSummary=text(page,530,115,466,72,"",white,13)
+    page.syncDetails=scrollText(page,530,195,450,335)
 end
 
 local function updateSettings(page)
@@ -325,6 +325,9 @@ local function updateSettings(page)
         ..report.profiles.." gespeicherte Profile · "..report.catalogs.." Handwerkskataloge\n"
         ..(not S.db.settings.share and "Datenaustausch pausiert" or report.outgoing>0 and (report.outgoing.." Datenpakete ausstehend")
             or report.planned and "Abgleich vorbereitet" or "Kein eigener Versand ausstehend")
+    if S.db.settings.share and G.hourlyAt then
+        summary=summary.."\nAutomatischer Abgleich in "..math.max(0,math.ceil((G.hourlyAt-GetTime())/60)).." Min."
+    end
     if page.lastSyncSummary~=summary then page.syncSummary:SetText(summary);page.lastSyncSummary=summary end
     local lines={}
     for _,member in ipairs(report.members) do
